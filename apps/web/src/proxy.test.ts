@@ -15,6 +15,13 @@ describe("proxy", () => {
     expect(value).not.toContain("unsafe-eval");
   });
 
+  it("S9: CSP contém worker-src 'self' e não contém blob: nem unsafe-eval fora de dev", () => {
+    const value = csp(proxy(new NextRequest("http://localhost:3000/")));
+    expect(value).toContain("worker-src 'self'");
+    expect(value).not.toContain("blob:");
+    expect(value).not.toContain("unsafe-eval");
+  });
+
   it("style-src permite inline sem nonce; o nonce fica só no script-src", () => {
     const value = csp(proxy(new NextRequest("http://localhost:3000/")));
     const style = /style-src ([^;]+)/.exec(value)?.[1] ?? "";

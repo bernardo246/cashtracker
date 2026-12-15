@@ -16,6 +16,8 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data: https://lh3.googleusercontent.com",
     "font-src 'self'",
     "connect-src 'self'",
+    // worker do pdfjs (importação de extrato em PDF), servido pela mesma origem
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
