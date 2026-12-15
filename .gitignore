@@ -1,7 +1,7 @@
 # Dependências
 node_modules/
 .pnpm-store/
-
+docs/modelos_extrato
 # Builds
 .next/
 out/
@@ -42,3 +42,6 @@ next-env.d.ts
 **/public/sw.js
 **/public/sw.js.map
 **/public/swe-worker-*.js
+
+# Extratos reais do usuário: NUNCA versionar
+docs/modelos_extrato/
