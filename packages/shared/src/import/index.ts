@@ -4,3 +4,6 @@ export * from "./source-key.js";
 export * from "./redact.js";
 export * from "./transfer.js";
 export * from "./period.js";
+export * from "./mask.js";
+export * from "./decode.js";
+export * from "./ofx.js";

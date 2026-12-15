@@ -16,7 +16,9 @@
     "icons": "node scripts/generate-icons.mjs",
     "pretest": "pnpm --filter @cash/shared build",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "preimport:inspect": "pnpm --filter @cash/shared build",
+    "import:inspect": "node scripts/import-inspect.mjs"
   },
   "dependencies": {
     "@cash/shared": "workspace:*",

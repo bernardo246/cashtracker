@@ -15,8 +15,8 @@ describe("isBalanceLine", () => {
 
 describe("sanitizeText", () => {
   it("S4: NUL, controles, bidi e largura zero são removidos", () => {
-    expect(sanitizeText("a\u0000b‮c​d\te")).toBe("abcd e");
-    expect(sanitizeText("x\u0085y﻿z⁦w")).toBe("xyzw");
+    expect(sanitizeText("a\u0000b\u202Ec\u200Bd\te")).toBe("abcd e");
+    expect(sanitizeText("x\u0085y\uFEFFz\u2066w")).toBe("xyzw");
     expect(sanitizeText("linha 1\nlinha 2")).toBe("linha 1 linha 2");
   });
 });
