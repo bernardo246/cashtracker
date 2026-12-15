@@ -9,9 +9,34 @@ import { fileURLToPath } from "node:url";
 import {
   AI_CHUNK_SIZE, CATEGORIZE_SYSTEM_PROMPT, DEFAULT_CATEGORIES, EXTRACT_SYSTEM_PROMPT, buildCategorizePayload,
   buildExtractPayload, buildMessages, chunk, csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, matchRule,
-  parseOfx, parsePdfLines, readCsvTable, redactPersonalData, sanitizeText,
+  parseOfx, parsePdfLines, readCsvTable, redactionDiff,
 } from "@cash/shared";
 import { readPdfLinesNode } from "./pdf-node.mjs";
+
+// Cores só no terminal de verdade (e respeitando NO_COLOR); redirecionado, usa marcação de texto estilo "word diff".
+const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
+const paint = (code, t) => (COLOR ? `\x1b[${code}m${t}\x1b[0m` : t);
+const removedMark = (t) => (COLOR ? paint("1;4;31", t) : `[-${t}-]`);
+const addedMark = (t) => (COLOR ? paint("1;32", t) : `{+${t}+}`);
+
+/** Linhas "− antes / + depois" (ou "= igual") de um texto que iria para a IA. */
+function diffLines(n, text, color) {
+  const d = redactionDiff(text);
+  const num = String(n).padStart(4);
+  if (!d.changed) return [`${num} ${color ? paint("2", `= ${d.before}`) : `= ${d.before}`}`];
+  const before = d.parts.map((p) => (p.kind === "same" ? p.text : (color ? removedMark : (t) => `[-${t}-]`)(p.text))).join("");
+  const after = d.after === "[removido]"
+    ? "(linha descartada, não vai para a IA)"
+    : d.parts.map((p) => (p.kind === "same" ? p.text : (color ? addedMark : (t) => `{+${t}+}`)(p.replacement))).join("");
+  return [`${num} ${color ? paint("31", "−") : "−"} ${before}`, `     ${color ? paint("32", "+") : "+"} ${after}`];
+}
+
+function diffBlock(title, texts, color) {
+  if (!texts.length) return [];
+  const out = [`  ${title} (${texts.length} linhas)`];
+  texts.forEach((t, k) => out.push(...diffLines(k + 1, t, color)));
+  return [...out, ""];
+}
 
 const SUPPORTED = new Set([".ofx", ".csv", ".txt", ".pdf"]);
 // pnpm --filter roda o script em apps/web; caminhos relativos valem a partir de onde o comando foi chamado
@@ -59,7 +84,7 @@ async function readPdf(file, bytes) {
   } catch (err) {
     if (err?.name !== "PasswordException") throw err;
     const pw = await askHidden(`Senha do PDF ${basename(file)} (não é gravada): `);
-    if (pw === null) throw new Error("PDF com senha: rode no terminal para digitar a senha.");
+    if (pw === null) throw new Error("PDF com senha: rode no terminal para digitar a senha.", { cause: err });
     return await readPdfLinesNode(bytes, pw);
   }
 }
@@ -78,7 +103,7 @@ async function previewFile(file, opts) {
   let rows = [];
   let skipped = 0;
   let candidates = [];
-  let period = null;
+  let period;
 
   if (ext === ".ofx") {
     ({ rows, skipped } = parseOfx(decodeStatementBytes(bytes)));
@@ -136,18 +161,18 @@ async function previewFile(file, opts) {
   requests.forEach((r, k) => {
     out.push(`=== PEDIDO ${k + 1}/${requests.length} — ${r.kind} ===`, JSON.stringify(r.body, null, 2), "");
   });
-  if (opts.comparar) {
-    out.push("=== ANTES → DEPOIS ===");
-    for (const r of pending) out.push(`ANTES:  ${sanitizeText(r.description)}`, `DEPOIS: ${redactPersonalData(sanitizeText(r.description))}`, "");
-    for (const c of candidates) {
-      const after = redactPersonalData(sanitizeText(c));
-      out.push(`ANTES:  ${c}`, `DEPOIS: ${after === "[removido]" ? "(linha descartada)" : after}`, "");
-    }
-  }
+  const compare = (color) => [
+    ...diffBlock("categorização", pending.map((r) => r.description), color),
+    ...diffBlock("extração de PDF", candidates, color),
+  ];
+  if (opts.comparar) out.push("=== ANTES → DEPOIS ===", "(− antes, + o que vai para a IA, = sem alteração)", ...compare(false));
   mkdirSync(opts.saida, { recursive: true });
   const logPath = join(opts.saida, `${name}.previa-ia.log`);
   writeFileSync(logPath, out.join("\n"));
   console.log(["", ...summary, `log: ${logPath}`].join("\n"));
+  if (opts.comparar) {
+    console.log(["", paint("1", `━━ ${name} — o que vai para a IA ━━`), COLOR ? "(vermelho: removido · verde: o que entra no lugar)" : "(− antes, + o que vai para a IA, = sem alteração)", ...compare(COLOR)].join("\n"));
+  }
 }
 
 const opts = parseArgs(process.argv.slice(2));

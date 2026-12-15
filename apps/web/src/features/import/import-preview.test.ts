@@ -56,6 +56,21 @@ describe("import:preview", () => {
     expect(logOf(out)).toContain("=== ANTES → DEPOIS ===");
   });
 
+  it("--comparar mostra no terminal o antes e o depois, com o trecho removido marcado", () => {
+    const r = run([join(base, "in"), "--saida", join(base, "out5"), "--comparar"]);
+    expect(r.stdout).toContain("o que vai para a IA");
+    expect(r.stdout).toContain(`− PIX ENVIADO PADARIA [-${FAKE_CPF}-]`);
+    expect(r.stdout).toContain("+ PIX ENVIADO PADARIA {+[removido]+}");
+    expect(r.stdout).toContain("= TED RECEBIDA EMPRESA EXEMPLO");
+    expect(r.stdout).not.toContain("\u001b["); // saída redirecionada: sem cores ANSI
+  });
+
+  it("sem --comparar o terminal não mostra descrições", () => {
+    const r = run([join(base, "in"), "--saida", join(base, "out6")]);
+    expect(r.stdout).not.toContain("PADARIA");
+    expect(r.stdout).not.toContain(FAKE_CPF);
+  });
+
   it("--tipo saidas só gera pedidos com type expense", () => {
     const out = join(base, "out4");
     run([join(base, "in"), "--saida", out, "--tipo", "saidas"]);

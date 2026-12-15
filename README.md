@@ -132,7 +132,7 @@ Mostra o arquivo **mascarado** (dígitos viram `9` e nomes viram `X`), para ver 
 ```bash
 pnpm --filter @cash/web import:preview docs/modelos_extrato --comparar
 ```
-Mostra **exatamente o que seria enviado à IA**, depois da remoção de CPF, CNPJ, conta, cartão e saldo. Grava um log por arquivo em `docs/modelos_extrato/_previa-ia/`. Com `--comparar`, o log também traz cada descrição antes e depois da remoção. Use `--tipo saidas` ou `--tipo entradas` para simular o filtro. O comando recusa gravar em pasta que não esteja ignorada pelo git.
+Mostra **exatamente o que seria enviado à IA**, depois da remoção de CPF, CNPJ, conta, cartão e saldo. Grava um log por arquivo em `docs/modelos_extrato/_previa-ia/`. Com `--comparar`, o **terminal** mostra cada linha que iria para a IA como antes (`−`, com o trecho removido em vermelho) e depois (`+`, com o `[removido]` em verde); linhas sem alteração aparecem com `=`. O log traz o mesmo, com marcação de texto (`[-removido-]` / `{+[removido]+}`). Use `--tipo saidas` ou `--tipo entradas` para simular o filtro. O comando recusa gravar em pasta que não esteja ignorada pelo git.
 
 ## Stack
 
