@@ -2,12 +2,13 @@ import type { CategoryCreateInput, CategoryDto, CategoryUpdateInput, Transaction
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { categories, transactions } from "../../db/schema.js";
-import { conflict, notFound } from "../../http/errors.js";
+import { badRequest, conflict, notFound } from "../../http/errors.js";
 import { isUniqueViolation } from "../auth/auth.service.js";
 
 export type CategoryRow = typeof categories.$inferSelect;
 
 const EXISTS_MSG = "Já existe uma categoria com esse nome.";
+const PROTECTED_MSG = "A categoria Outros não pode ser apagada.";
 const IN_USE_MSG = "Esta categoria tem lançamentos. Arquive-a em vez de excluir.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,6 +24,7 @@ export const toCategoryDto = (r: CategoryRow): CategoryDto => ({
   icon: r.icon,
   color: r.color,
   archived: r.archivedAt !== null,
+  isFallback: r.isFallback,
 });
 
 /** 404 se a categoria não existe, é de outro usuário ou o id não é um uuid (não vaza existência). */
@@ -69,7 +71,8 @@ export function createCategoryService(db: Db, now: () => Date = () => new Date()
     },
 
     async update(userId: string, id: string, input: CategoryUpdateInput): Promise<CategoryDto> {
-      await getOwnedCategory(db, userId, id);
+      const current = await getOwnedCategory(db, userId, id);
+      if (current.isFallback && input.archived === true) throw badRequest("CATEGORY_PROTECTED", PROTECTED_MSG);
       const { archived, ...rest } = input;
       const patch = { ...rest, ...(archived !== undefined && { archivedAt: archived ? now() : null }) };
       try {
@@ -87,7 +90,8 @@ export function createCategoryService(db: Db, now: () => Date = () => new Date()
     },
 
     async remove(userId: string, id: string): Promise<void> {
-      await getOwnedCategory(db, userId, id);
+      const current = await getOwnedCategory(db, userId, id);
+      if (current.isFallback) throw badRequest("CATEGORY_PROTECTED", PROTECTED_MSG);
       const [used] = await db
         .select({ one: sql<number>`1` })
         .from(transactions)

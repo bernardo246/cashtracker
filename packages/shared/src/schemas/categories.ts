@@ -32,4 +32,6 @@ export interface CategoryDto {
   icon: string;
   color: string;
   archived: boolean;
+  /** "Outros" de cada tipo: destino garantido da importação; não pode ser apagada nem arquivada. */
+  isFallback: boolean;
 }

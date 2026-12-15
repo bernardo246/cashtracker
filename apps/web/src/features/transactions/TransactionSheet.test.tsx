@@ -13,7 +13,7 @@ const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => void toastSuccess(m), error: vi.fn() } }));
 
 const cat = (id: string, name: string, type: "income" | "expense", archived = false): CategoryDto => ({
-  id, name, type, icon: "Wallet", color: "#3ECF8E", archived,
+  id, name, type, icon: "Wallet", color: "#3ECF8E", archived, isFallback: false,
 });
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const EXPENSES = [cat(ID(1), "Mercado", "expense"), cat(ID(2), "Moradia", "expense")];

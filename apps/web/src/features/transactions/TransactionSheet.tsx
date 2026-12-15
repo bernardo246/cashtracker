@@ -99,7 +99,7 @@ function TransactionForm({
   const current = transaction?.category;
   const withCurrent =
     current && transaction.type === type && !chips.some((c) => c.id === current.id)
-      ? [{ ...current, type, archived: true }, ...chips]
+      ? [{ ...current, type, archived: true, isFallback: false }, ...chips]
       : chips;
 
   const changeType = (next: TransactionType) => {
