@@ -13,3 +13,12 @@ export function authedRateLimit(env: Env) {
     ? { rateLimit: { max: AUTHED_MAX_PER_MINUTE, timeWindow: 60_000, hook: "preHandler" as const, keyGenerator: authedKey } }
     : {};
 }
+
+export const AI_MAX_PER_HOUR = 10;
+
+/** `config` das rotas que chamam a IA: 10 por hora por usuário (spec §5, §13.6). Vazio se o rate limit está desligado. */
+export function aiRateLimit(env: Env) {
+  return env.RATE_LIMIT_ENABLED
+    ? { rateLimit: { max: AI_MAX_PER_HOUR, timeWindow: 3_600_000, hook: "preHandler" as const, keyGenerator: authedKey } }
+    : {};
+}
