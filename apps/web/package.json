@@ -18,7 +18,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "preimport:inspect": "pnpm --filter @cash/shared build",
-    "import:inspect": "node scripts/import-inspect.mjs"
+    "import:inspect": "node scripts/import-inspect.mjs",
+    "preimport:preview": "pnpm --filter @cash/shared build",
+    "import:preview": "node scripts/import-preview.mjs"
   },
   "dependencies": {
     "@cash/shared": "workspace:*",

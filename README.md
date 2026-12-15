@@ -120,6 +120,20 @@ pnpm dev
 
 ---
 
+### Importação de extrato: ferramentas locais
+
+Os extratos reais ficam em `docs/modelos_extrato/`, que **nunca** vai para o git. Duas ferramentas leem essa pasta sem acessar a rede:
+
+```bash
+pnpm --filter @cash/web import:inspect docs/modelos_extrato/<arquivo>
+```
+Mostra o arquivo **mascarado** (dígitos viram `9` e nomes viram `X`), para ver a estrutura sem expor dados.
+
+```bash
+pnpm --filter @cash/web import:preview docs/modelos_extrato --comparar
+```
+Mostra **exatamente o que seria enviado à IA**, depois da remoção de CPF, CNPJ, conta, cartão e saldo. Grava um log por arquivo em `docs/modelos_extrato/_previa-ia/`. Com `--comparar`, o log também traz cada descrição antes e depois da remoção. Use `--tipo saidas` ou `--tipo entradas` para simular o filtro. O comando recusa gravar em pasta que não esteja ignorada pelo git.
+
 ## Stack
 
 | Camada | Tecnologia |
