@@ -2,7 +2,7 @@ import { normalizeText } from "./text.js";
 
 const PATTERNS = [
   /\bTRANSF ENTRE CONTAS\b/, /\bTRANSFERENCIA ENTRE CONTAS\b/, /\bPAGAMENTO FATURA\b/, /\bPAG FATURA\b/,
-  /\bPGTO CARTAO\b/, /\bAPLICACAO\b/, /\bRESGATE\b/,
+  /\bPGTO CARTAO\b/, /\bFATURA (DO )?CARTAO\b/, /\bAPLICACAO\b/, /\bRESGATE\b/,
 ];
 
 const word = (text: string, w: string) => ` ${text} `.includes(` ${w} `);

@@ -10,3 +10,9 @@ it("detecta transferência, fatura e investimento; nome só com 2+ tokens", () =
   expect(isTransferLike("PIX ENVIADO ANA LIMA", "Ana")).toBe(false);
   expect(isTransferLike("IFOOD *PIZZARIA", "Ana Souza")).toBe(false);
 });
+
+it("débito automático de fatura de cartão (formato do CSV do Inter) é fatura", () => {
+  expect(isTransferLike("Debito aut.  fatura cartao final Final 1234", "Ana Souza")).toBe(true);
+  expect(isTransferLike("Pagamento fatura do cartao", "Ana Souza")).toBe(true);
+  expect(isTransferLike("FATURA LOJA DE ROUPAS", "Ana Souza")).toBe(false);
+});
