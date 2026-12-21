@@ -1,9 +1,15 @@
+import { DEFAULT_AI_MODELS } from "@cash/shared";
 import { z } from "zod";
 
 const bool = z
   .enum(["true", "false"])
   .default("true")
   .transform((v) => v === "true");
+
+// Variáveis opcionais vindas vazias do .env ("CHAVE=") contam como ausentes.
+const emptyToUndefined = (v: unknown) => (v === "" ? undefined : v);
+// S10: nome de modelo, nunca URL nem texto livre.
+const MODEL_ID = /^[A-Za-z0-9._:/-]{1,100}$/;
 
 const schema = z
   .object({
@@ -28,8 +34,22 @@ const schema = z
     RATE_LIMIT_ENABLED: bool,
     // saltos de proxy confiáveis para req.ip (produção: 2 = edge da Vercel + load balancer do Render)
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+    // IA da importação (opcional): sem chave, a importação funciona com histórico, regras e "Outros".
+    OPENROUTER_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    OPENROUTER_MODEL: z.preprocess(emptyToUndefined, z.string().regex(MODEL_ID).default(DEFAULT_AI_MODELS.primary)),
+    // "none" desliga o modelo de reserva
+    OPENROUTER_FALLBACK_MODEL: z
+      .preprocess(emptyToUndefined, z.string().regex(MODEL_ID).default(DEFAULT_AI_MODELS.fallback ?? "none"))
+      .transform((v) => (v === "none" ? null : v)),
+    AI_DEBUG_LOG_PAYLOAD: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
   })
   .superRefine((env, ctx) => {
+    if (env.AI_DEBUG_LOG_PAYLOAD && env.NODE_ENV === "production") {
+      ctx.addIssue({ code: "custom", path: ["AI_DEBUG_LOG_PAYLOAD"], message: "AI_DEBUG_LOG_PAYLOAD só fora de produção" });
+    }
     if (env.EMAIL_PROVIDER === "memory" && env.NODE_ENV !== "test") {
       ctx.addIssue({ code: "custom", path: ["EMAIL_PROVIDER"], message: "memory só com NODE_ENV=test" });
     }

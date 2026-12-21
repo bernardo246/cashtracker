@@ -2,7 +2,9 @@ import { AiError, type AiErrorKind } from "./ai.js";
 
 export const AI_MAX_ATTEMPTS = 3; // a original + 2 novas (decisão do usuário, 2026-12-09)
 export const AI_ATTEMPT_TIMEOUT_MS = 20_000;
-export const AI_REQUEST_BUDGET_MS = 45_000; // soma de todos os blocos e tentativas de UMA requisição à nossa API
+// Soma de todos os blocos e tentativas de UMA requisição à nossa API. Fica abaixo do tempo-limite do
+// proxy da Vercel para rewrites externos (120 s em todos os planos — vercel.com/docs/limits, conferido em 2026-12-20).
+export const AI_REQUEST_BUDGET_MS = 45_000;
 export const AI_CONCURRENCY = 2;
 const MIN_ATTEMPT_MS = 2_000;
 const BACKOFF_MS = [1_000, 2_000];

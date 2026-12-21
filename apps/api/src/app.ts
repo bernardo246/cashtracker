@@ -25,6 +25,7 @@ import type { ImportAi } from "./modules/imports/ai.js";
 import type { RetryClock } from "./modules/imports/ai-retry.js";
 import { importRoutes } from "./modules/imports/imports.routes.js";
 import { createImportService } from "./modules/imports/imports.service.js";
+import { createOpenRouterAi } from "./modules/imports/openrouter.js";
 import { createAuthService } from "./modules/auth/auth.service.js";
 import { createGoogleClient, DEFAULT_GOOGLE_ENDPOINTS, type GoogleEndpoints } from "./modules/auth/google-client.js";
 import { googleRoutes } from "./modules/auth/google.routes.js";
@@ -134,7 +135,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(importRoutes, {
     env: deps.env,
-    imports: createImportService(deps.db, deps.importAi ?? null, { now: deps.now, clock: deps.aiClock, log: app.log }),
+    imports: createImportService(
+      deps.db,
+      // undefined = padrão do ambiente (OpenRouter se houver chave); null = sem IA (testes)
+      deps.importAi !== undefined ? deps.importAi : deps.env.OPENROUTER_API_KEY ? createOpenRouterAi(deps.env, fetch, app.log) : null,
+      { now: deps.now, clock: deps.aiClock, log: app.log },
+    ),
   });
 
   await app.register(reportRoutes, { env: deps.env, reports: createReportService(deps.db, deps.sql, deps.now) });

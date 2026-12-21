@@ -1,6 +1,7 @@
 import {
-  AI_CHUNK_SIZE, buildCategorizePayload, chunk, isTransferLike, matchRule, sourceKey,
-  type ImportCommitInput, type ImportCommitResponse, type ImportDto, type ImportSuggestInput, type ImportSuggestion, type ImportSuggestResponse, type SuggestionSource, type TransactionType,
+  AI_CHUNK_SIZE, AMOUNT_TOKEN, buildCategorizePayload, buildExtractPayload, chunk, isTransferLike, matchRule, normalizeText,
+  parseStatementAmount, redactPersonalData, resolveDayMonth, sanitizeText, sourceKey,
+  type ImportCommitInput, type ImportPdfExtractInput, type ParsedRow, type ImportCommitResponse, type ImportDto, type ImportSuggestInput, type ImportSuggestion, type ImportSuggestResponse, type SuggestionSource, type TransactionType,
 } from "@cash/shared";
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
@@ -16,6 +17,31 @@ import { markDuplicates } from "./duplicates.js";
 
 // Cada item da resposta da IA é validado de novo aqui (S1): campo extra invalida o item.
 const categorizeItem = z.strictObject({ i: z.number().int().min(0), c: z.string() });
+const extractItem = z.strictObject({ i: z.number().int().min(0), date: z.string(), description: z.string(), amount: z.string() });
+
+/**
+ * Valida um item devolvido pela IA de extração contra a própria linha enviada (spec §13.3, S1):
+ * o valor precisa ser um dos valores da linha e a data precisa cair no período. A descrição só é
+ * aceita se estiver contida na linha; senão, usa o texto da linha sem a data e sem os valores.
+ */
+function acceptExtracted(
+  line: string, item: { date: string; description: string; amount: string }, period: { from: string; to: string },
+): ParsedRow | null {
+  const occurredOn = resolveDayMonth(item.date.trim(), period.from, period.to);
+  const value = parseStatementAmount(item.amount);
+  if (!occurredOn || value === null) return null;
+  const inLine = [...line.matchAll(AMOUNT_TOKEN)].map((m) => parseStatementAmount(m[0])).filter((v): v is number => v !== null);
+  const match = inLine.find((v) => Math.abs(v) === Math.abs(value));
+  if (match === undefined) return null;
+  const expense = value < 0 || match < 0;
+  const claimed = sanitizeText(item.description);
+  const fromLine = sanitizeText(line.replace(AMOUNT_TOKEN, " ").replace(/^\s*\d{2}\/\d{2}(?:\/\d{2,4})?/, ""));
+  const description = redactPersonalData(
+    claimed && normalizeText(line).includes(normalizeText(claimed)) ? claimed : fromLine,
+  ).slice(0, 500);
+  if (!description || description === "[removido]") return null;
+  return { occurredOn, description, amountCents: Math.abs(value), type: expense ? "expense" : "income", externalId: null, origin: "pdf-ai" };
+}
 
 type ActiveCategory = { id: string; name: string; type: TransactionType; isFallback: boolean };
 
@@ -137,6 +163,34 @@ export function createImportService(db: Db, ai: ImportAi | null, opts: ImportSer
         transfer: isTransferLike(r.description, user?.name ?? ""),
       }));
       return { rows: out, aiFailed };
+    },
+
+    /** Linhas de PDF que o leitor não reconheceu → movimentos, pela IA, validados linha a linha. */
+    async extractPdf(input: ImportPdfExtractInput): Promise<{ rows: ParsedRow[] }> {
+      if (!ai) return { rows: [] };
+      const period = { from: input.periodFrom, to: input.periodTo };
+      const budget = createAiBudget(clock);
+      const parts = await mapChunks(chunk(input.lines, AI_CHUNK_SIZE), AI_CONCURRENCY, async (lines) => {
+        // remoção de dados pessoais de novo no servidor (defesa em profundidade, spec §4)
+        const { data } = buildExtractPayload(lines);
+        if (!data.lines.length) return [];
+        const result = await callWithRetry((signal) => ai.extract(data, signal), budget, clock);
+        if (!result.ok) {
+          opts.log?.warn({ attempts: result.attempts, kind: result.kind, lines: data.lines.length }, "ia: bloco falhou");
+          return [];
+        }
+        const seen = new Set<number>();
+        const rows: ParsedRow[] = [];
+        for (const raw of result.value) {
+          const item = extractItem.safeParse(raw);
+          if (!item.success || item.data.i >= data.lines.length || seen.has(item.data.i)) continue;
+          seen.add(item.data.i);
+          const row = acceptExtracted(data.lines[item.data.i]!.text, item.data, period);
+          if (row) rows.push(row);
+        }
+        return rows;
+      });
+      return { rows: parts.flat() };
     },
 
     /** Grava o lote numa transação única: qualquer erro desfaz tudo (spec §8, S8). */

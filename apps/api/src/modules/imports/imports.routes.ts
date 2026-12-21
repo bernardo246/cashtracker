@@ -1,4 +1,4 @@
-import { importCommitInput, importSuggestInput } from "@cash/shared";
+import { importCommitInput, importPdfExtractInput, importSuggestInput } from "@cash/shared";
 import type { FastifyInstance } from "fastify";
 import type { Env } from "../../config/env.js";
 import { aiRateLimit, authedRateLimit } from "../../http/rate-limits.js";
@@ -16,6 +16,8 @@ export function importRoutes(app: FastifyInstance, { env, imports }: Deps, done:
   const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
 
   app.post("/imports/suggest", ai, async (req) => imports.suggest(req.userId, importSuggestInput.parse(req.body)));
+
+  app.post("/imports/pdf-extract", ai, async (req) => imports.extractPdf(importPdfExtractInput.parse(req.body)));
 
   app.post("/imports", { ...authed, bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) =>
     reply.status(201).send(await imports.commit(req.userId, importCommitInput.parse(req.body))),

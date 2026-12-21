@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildCategorizePayload, buildExtractPayload, buildMessages, CATEGORIZE_SYSTEM_PROMPT, chunk, EXTRACT_SYSTEM_PROMPT,
+  buildAiRequestBody, buildCategorizePayload, buildExtractPayload, buildMessages, CATEGORIZE_SYSTEM_PROMPT, chunk,
+  DEFAULT_AI_MODELS, EXTRACT_SYSTEM_PROMPT,
 } from "./ai-payload.js";
 
 const CATS = [
@@ -65,4 +66,27 @@ describe("buildMessages", () => {
 
 it("chunk de 250 itens → 100, 100 e 50", () => {
   expect(chunk(Array.from({ length: 250 }, (_, i) => i)).map((c) => c.length)).toEqual([100, 100, 50]);
+});
+
+describe("buildAiRequestBody", () => {
+  it("modelo principal + reserva em models, data_collection deny e limites fixos", () => {
+    const body = buildAiRequestBody({ primary: "a/principal:free", fallback: "b/reserva:free" }, EXTRACT_SYSTEM_PROMPT, { lines: [] });
+    expect(body).toEqual({
+      model: "a/principal:free",
+      models: ["a/principal:free", "b/reserva:free"],
+      temperature: 0,
+      max_tokens: 4096,
+      response_format: { type: "json_object" },
+      provider: { data_collection: "deny" },
+      messages: buildMessages(EXTRACT_SYSTEM_PROMPT, { lines: [] }),
+    });
+  });
+
+  it("sem reserva, models tem só o principal", () => {
+    expect(buildAiRequestBody({ primary: "a/x:free", fallback: null }, EXTRACT_SYSTEM_PROMPT, {}).models).toEqual(["a/x:free"]);
+  });
+
+  it("modelos padrão: Gemma como principal e Nemotron como reserva", () => {
+    expect(DEFAULT_AI_MODELS).toEqual({ primary: "google/gemma-4-31b-it:free", fallback: "nvidia/nemotron-3-ultra-550b-a55b:free" });
+  });
 });

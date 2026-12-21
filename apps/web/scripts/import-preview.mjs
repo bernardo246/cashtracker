@@ -7,8 +7,8 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
-  AI_CHUNK_SIZE, CATEGORIZE_SYSTEM_PROMPT, DEFAULT_CATEGORIES, EXTRACT_SYSTEM_PROMPT, buildCategorizePayload,
-  buildExtractPayload, buildMessages, chunk, csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, matchRule,
+  AI_CHUNK_SIZE, CATEGORIZE_SYSTEM_PROMPT, DEFAULT_AI_MODELS, DEFAULT_CATEGORIES, buildAiRequestBody, EXTRACT_SYSTEM_PROMPT, buildCategorizePayload,
+  buildExtractPayload, chunk, csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, matchRule,
   parseOfx, parsePdfLines, readCsvTable, redactionDiff,
 } from "@cash/shared";
 import { readPdfLinesNode } from "./pdf-node.mjs";
@@ -90,10 +90,12 @@ async function readPdf(file, bytes) {
 }
 
 const CATEGORIES = DEFAULT_CATEGORIES.map((c, k) => ({ id: `cat-${k + 1}`, name: c.name, type: c.type }));
-const requestBody = (system, data) => ({
-  model: "<OPENROUTER_MODEL>", temperature: 0, max_tokens: 4096, response_format: { type: "json_object" },
-  provider: { data_collection: "deny" }, messages: buildMessages(system, data),
-});
+// Mesmos modelos da API: OPENROUTER_MODEL / OPENROUTER_FALLBACK_MODEL do ambiente, se houver; senão os padrões.
+const MODELS = {
+  primary: process.env.OPENROUTER_MODEL || DEFAULT_AI_MODELS.primary,
+  fallback: process.env.OPENROUTER_FALLBACK_MODEL || DEFAULT_AI_MODELS.fallback,
+};
+const requestBody = (system, data) => buildAiRequestBody(MODELS, system, data);
 
 async function previewFile(file, opts) {
   const name = basename(file);

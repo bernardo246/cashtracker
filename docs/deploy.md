@@ -169,6 +169,30 @@ O Supabase Free pausa o projeto após 7 dias sem atividade. O workflow [`supabas
 
 ---
 
+## 7b. OpenRouter (IA da importação de extrato, opcional)
+
+Sem estas variáveis a importação funciona igual, só que sem IA: as linhas que o histórico e as regras não resolvem ficam em "Outros" para você escolher na revisão.
+
+1. Crie uma conta em https://openrouter.ai e uma chave em **Keys**.
+2. No Render, defina:
+
+   | Variável | Valor |
+   |---|---|
+   | `OPENROUTER_API_KEY` | a chave (segredo; nunca commite) |
+   | `OPENROUTER_MODEL` | opcional; padrão `google/gemma-4-31b-it:free` |
+   | `OPENROUTER_FALLBACK_MODEL` | opcional; padrão `nvidia/nemotron-3-ultra-550b-a55b:free`; `none` desliga |
+
+   **Não** defina `AI_DEBUG_LOG_PAYLOAD` em produção (a API recusa iniciar).
+
+**Como a API usa a IA:**
+- **O que é enviado:** só a descrição de cada linha, sem CPF, CNPJ, cartão, conta, e-mail, telefone nem saldo, e o tipo (saída/entrada). Nunca valores, datas ou dados da conta. Linhas de PDF não reconhecidas vão inteiras, já sem esses dados.
+- **Modelo de reserva:** cada pedido leva `models: [principal, reserva]`; o OpenRouter troca sozinho se o principal falhar.
+- **Privacidade:** cada pedido leva `provider: { data_collection: "deny" }`, para usar só provedores que **não guardam** o texto. Se o modelo gratuito escolhido não tiver nenhum provedor assim, o pedido falha e as linhas caem em "Outros". Nesse caso, escolha outro modelo `:free` ou, nas configurações de privacidade da conta OpenRouter, avalie conscientemente permitir provedores que registram prompts (o aviso da tela de importação já diz que o serviço de IA pode guardar o texto).
+- **Novas tentativas:** até 3 por bloco de 100 linhas, com espera de 1 s e 2 s (ou o que o OpenRouter pedir, até 5 s), num orçamento de 45 s por importação. Erros de configuração (chave inválida, sem crédito) não são repetidos.
+- **Guardrails (opcional):** em **Settings → Guardrails** você pode cadastrar regex com a ação **redact** como segunda rede de proteção (CPF, CNPJ, cartão, conta, e-mail, telefone).
+
+---
+
 ## 8. Checklist pós-deploy
 
 - [ ] `curl https://<app>/api/health` responde 200.

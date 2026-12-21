@@ -65,3 +65,28 @@ export function buildExtractPayload(lines: string[]) {
 export function buildMessages(system: string, data: unknown): { role: "system" | "user"; content: string }[] {
   return [{ role: "system", content: system }, { role: "user", content: JSON.stringify(data) }];
 }
+
+/** Modelos do OpenRouter: o principal e o de reserva (o OpenRouter troca sozinho se o principal falhar). */
+export interface AiModels { primary: string; fallback: string | null }
+export const DEFAULT_AI_MODELS: AiModels = {
+  primary: "google/gemma-4-31b-it:free",
+  fallback: "nvidia/nemotron-3-ultra-550b-a55b:free",
+};
+export const AI_MAX_TOKENS = 4096;
+
+/**
+ * Corpo exato do pedido ao OpenRouter (sem o header Authorization). Usado pela API e pela prévia local.
+ * `models` liga a troca automática para o modelo de reserva; `data_collection: "deny"` só aceita
+ * provedores que não guardam o texto (S7).
+ */
+export function buildAiRequestBody(models: AiModels, system: string, data: unknown) {
+  return {
+    model: models.primary,
+    models: models.fallback ? [models.primary, models.fallback] : [models.primary],
+    temperature: 0,
+    max_tokens: AI_MAX_TOKENS,
+    response_format: { type: "json_object" as const },
+    provider: { data_collection: "deny" as const },
+    messages: buildMessages(system, data),
+  };
+}
