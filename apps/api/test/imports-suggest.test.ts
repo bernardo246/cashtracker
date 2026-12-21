@@ -194,7 +194,10 @@ describe("POST /imports/suggest", () => {
 });
 
 describe("rotas de importação", () => {
-  const ROUTES: { method: "POST" | "GET" | "DELETE"; url: string }[] = [{ method: "POST", url: "/imports/suggest" }];
+  const ROUTES: { method: "POST" | "GET" | "DELETE"; url: string }[] = [
+    { method: "POST", url: "/imports/suggest" }, { method: "POST", url: "/imports" }, { method: "GET", url: "/imports" },
+    { method: "DELETE", url: "/imports/00000000-0000-4000-8000-000000000000" },
+  ];
   it("S3: as 5 rotas de importação exigem autenticação (401)", async () => {
     await setup();
     for (const r of ROUTES) expect((await app.inject({ ...r, payload: {} })).statusCode, `${r.method} ${r.url}`).toBe(401);

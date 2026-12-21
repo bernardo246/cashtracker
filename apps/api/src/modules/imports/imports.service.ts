@@ -1,12 +1,15 @@
 import {
   AI_CHUNK_SIZE, buildCategorizePayload, chunk, isTransferLike, matchRule, sourceKey,
-  type ImportSuggestInput, type ImportSuggestion, type ImportSuggestResponse, type SuggestionSource, type TransactionType,
+  type ImportCommitInput, type ImportCommitResponse, type ImportDto, type ImportSuggestInput, type ImportSuggestion, type ImportSuggestResponse, type SuggestionSource, type TransactionType,
 } from "@cash/shared";
-import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
-import { categories, transactions, users } from "../../db/schema.js";
+import { categories, imports, transactions, users } from "../../db/schema.js";
+import { notFound } from "../../http/errors.js";
+import { getOwnedCategory } from "../categories/categories.service.js";
+import { assertUsable } from "../transactions/transactions.service.js";
 import type { ImportAi } from "./ai.js";
 import { AI_CONCURRENCY, callWithRetry, createAiBudget, mapChunks, realClock, type RetryClock } from "./ai-retry.js";
 import { markDuplicates } from "./duplicates.js";
@@ -21,6 +24,10 @@ export interface ImportServiceOptions {
   clock?: RetryClock;
   log?: Pick<FastifyBaseLogger, "warn">;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DESCRIPTION_MAX = 140;
+const SOURCE_DESCRIPTION_MAX = 500;
 
 export function createImportService(db: Db, ai: ImportAi | null, opts: ImportServiceOptions = {}) {
   const clock = opts.clock ?? realClock;
@@ -130,6 +137,65 @@ export function createImportService(db: Db, ai: ImportAi | null, opts: ImportSer
         transfer: isTransferLike(r.description, user?.name ?? ""),
       }));
       return { rows: out, aiFailed };
+    },
+
+    /** Grava o lote numa transação única: qualquer erro desfaz tudo (spec §8, S8). */
+    async commit(userId: string, input: ImportCommitInput): Promise<ImportCommitResponse> {
+      const dates = input.rows.map((r) => r.occurredOn).sort();
+      return db.transaction(async (tx) => {
+        const checked = new Set<string>();
+        for (const r of input.rows) {
+          const key = `${r.categoryId}|${r.type}`;
+          if (checked.has(key)) continue;
+          assertUsable(await getOwnedCategory(tx, userId, r.categoryId), r.type);
+          checked.add(key);
+        }
+        const [imp] = await tx
+          .insert(imports)
+          .values({
+            userId, fileName: input.fileName, format: input.format, typeFilter: input.typeFilter,
+            periodFrom: dates[0]!, periodTo: dates[dates.length - 1]!, rowCount: input.rows.length,
+          })
+          .returning({ id: imports.id });
+        await tx.insert(transactions).values(
+            input.rows.map((r) => ({
+              userId, importId: imp!.id, categoryId: r.categoryId, type: r.type, amountCents: r.amountCents,
+              occurredOn: r.occurredOn,
+              description: r.description.trim().slice(0, DESCRIPTION_MAX).trim() || null,
+              sourceDescription: r.description.slice(0, SOURCE_DESCRIPTION_MAX),
+              sourceKey: sourceKey(r.description),
+              externalId: r.externalId,
+            })),
+          );
+        return { importId: imp!.id, created: input.rows.length };
+      });
+    },
+
+    /** Lotes do usuário, mais recentes primeiro, com quantos lançamentos restam e quantos foram editados. */
+    async list(userId: string): Promise<ImportDto[]> {
+      const rows = await db
+        .select({
+          id: imports.id, fileName: imports.fileName, format: imports.format, createdAt: imports.createdAt,
+          rowCount: imports.rowCount,
+          remaining: sql<number>`count(${transactions.id})::int`,
+          edited: sql<number>`(count(${transactions.id}) FILTER (WHERE ${transactions.updatedAt} > ${transactions.createdAt}))::int`,
+        })
+        .from(imports)
+        .leftJoin(transactions, eq(transactions.importId, imports.id))
+        .where(eq(imports.userId, userId))
+        .groupBy(imports.id)
+        .orderBy(desc(imports.createdAt), desc(imports.id));
+      return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+    },
+
+    /** Desfaz o lote: apaga a importação e, em cascata, os lançamentos dela. 404 se não for do usuário. */
+    async undo(userId: string, id: string): Promise<void> {
+      if (!UUID.test(id)) throw notFound();
+      const deleted = await db
+        .delete(imports)
+        .where(and(eq(imports.id, id), eq(imports.userId, userId)))
+        .returning({ id: imports.id });
+      if (deleted.length === 0) throw notFound();
     },
   };
 }
