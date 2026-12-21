@@ -5,7 +5,7 @@ import { createOpenRouterAi, OPENROUTER_URL } from "./openrouter.js";
 
 const ENV = {
   OPENROUTER_API_KEY: "sk-teste", OPENROUTER_MODEL: "a/principal:free", OPENROUTER_FALLBACK_MODEL: "b/reserva:free",
-  AI_DEBUG_LOG_PAYLOAD: false,
+  AI_DEBUG_LOG_PAYLOAD: false, OPENROUTER_ALLOW_DATA_COLLECTION: false,
 };
 const CAT_INPUT = { categories: [{ ref: "c1", name: "Mercado", type: "expense" as const }], rows: [{ i: 0, description: "PADARIA", type: "expense" as const }] };
 const okBody = (content: string) => JSON.stringify({ choices: [{ message: { content } }] });
@@ -46,6 +46,12 @@ describe("createOpenRouterAi", () => {
     expect(messages[0]).toEqual({ role: "system", content: CATEGORIZE_SYSTEM_PROMPT });
     expect(messages[1]!.role).toBe("user");
     expect(messages[1]!.content).toContain(evil);
+  });
+
+  it("OPENROUTER_ALLOW_DATA_COLLECTION=true envia data_collection allow", async () => {
+    const f = fakeFetch(() => new Response(okBody('{"results":[]}')));
+    await createOpenRouterAi({ ...ENV, OPENROUTER_ALLOW_DATA_COLLECTION: true }, f.fn).categorize(CAT_INPUT, signal());
+    expect(json(f.calls).provider).toEqual({ data_collection: "allow" });
   });
 
   it("parseia results com e sem a cerca de código", async () => {

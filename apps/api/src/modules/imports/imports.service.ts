@@ -34,7 +34,8 @@ function acceptExtracted(
   const match = inLine.find((v) => Math.abs(v) === Math.abs(value));
   if (match === undefined) return null;
   const expense = value < 0 || match < 0;
-  const claimed = sanitizeText(item.description);
+  // modelos às vezes repetem o valor na descrição: os valores saem dela
+  const claimed = sanitizeText(item.description.replace(AMOUNT_TOKEN, " "));
   const fromLine = sanitizeText(line.replace(AMOUNT_TOKEN, " ").replace(/^\s*\d{2}\/\d{2}(?:\/\d{2,4})?/, ""));
   const description = redactPersonalData(
     claimed && normalizeText(line).includes(normalizeText(claimed)) ? claimed : fromLine,

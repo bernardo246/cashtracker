@@ -8,7 +8,9 @@ export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MAX_RESPONSE_CHARS = 64 * 1024; // S1: resposta maior é descartada antes do JSON.parse
 const RETRYABLE_STATUS = new Set([408, 409, 425, 429]);
 
-type OpenRouterEnv = Pick<Env, "OPENROUTER_API_KEY" | "OPENROUTER_MODEL" | "OPENROUTER_FALLBACK_MODEL" | "AI_DEBUG_LOG_PAYLOAD">;
+type OpenRouterEnv = Pick<
+  Env, "OPENROUTER_API_KEY" | "OPENROUTER_MODEL" | "OPENROUTER_FALLBACK_MODEL" | "OPENROUTER_ALLOW_DATA_COLLECTION" | "AI_DEBUG_LOG_PAYLOAD"
+>;
 type DebugLog = { info(obj: unknown, msg: string): void };
 
 const categorizeSchema = z.strictObject({ results: z.array(z.strictObject({ i: z.number().int().min(0), c: z.string().max(20) })) });
@@ -34,7 +36,7 @@ export function createOpenRouterAi(env: OpenRouterEnv, fetchFn: typeof fetch, lo
   const models = { primary: env.OPENROUTER_MODEL, fallback: env.OPENROUTER_FALLBACK_MODEL };
 
   async function call<T>(system: string, data: unknown, schema: z.ZodType<{ results: T[] }>, signal: AbortSignal): Promise<T[]> {
-    const body = buildAiRequestBody(models, system, data);
+    const body = buildAiRequestBody(models, system, data, { allowDataCollection: env.OPENROUTER_ALLOW_DATA_COLLECTION });
     if (env.AI_DEBUG_LOG_PAYLOAD) log?.info({ body }, "ia: pedido");
     let text: string;
     try {

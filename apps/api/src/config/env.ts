@@ -41,6 +41,12 @@ const schema = z
     OPENROUTER_FALLBACK_MODEL: z
       .preprocess(emptyToUndefined, z.string().regex(MODEL_ID).default(DEFAULT_AI_MODELS.fallback ?? "none"))
       .transform((v) => (v === "none" ? null : v)),
+    // true = aceita provedores que podem guardar/usar os textos (necessário para vários modelos :free).
+    // A remoção de dados pessoais continua valendo. Padrão: false (só provedores que não guardam).
+    OPENROUTER_ALLOW_DATA_COLLECTION: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     AI_DEBUG_LOG_PAYLOAD: z
       .enum(["true", "false"])
       .default("false")

@@ -19,7 +19,7 @@ describe("loadEnv", () => {
   it("modelos: vazios usam os padrões (Gemma principal, Nemotron reserva)", () => {
     const env = loadEnv(validEnvSource({ OPENROUTER_MODEL: "", OPENROUTER_FALLBACK_MODEL: "" }));
     expect(env.OPENROUTER_MODEL).toBe("google/gemma-4-31b-it:free");
-    expect(env.OPENROUTER_FALLBACK_MODEL).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+    expect(env.OPENROUTER_FALLBACK_MODEL).toBe("nvidia/nemotron-3.5-lightning:free");
   });
 
   it("OPENROUTER_FALLBACK_MODEL=none desliga a reserva", () => {
@@ -35,5 +35,10 @@ describe("loadEnv", () => {
     expect(() => loadEnv(validEnvSource({ NODE_ENV: "production", AI_DEBUG_LOG_PAYLOAD: "true" }))).toThrow(/AI_DEBUG_LOG_PAYLOAD/);
     expect(loadEnv(validEnvSource({ AI_DEBUG_LOG_PAYLOAD: "true" })).AI_DEBUG_LOG_PAYLOAD).toBe(true);
     expect(loadEnv(validEnvSource()).AI_DEBUG_LOG_PAYLOAD).toBe(false);
+  });
+
+  it("OPENROUTER_ALLOW_DATA_COLLECTION: padrão false; true libera", () => {
+    expect(loadEnv(validEnvSource()).OPENROUTER_ALLOW_DATA_COLLECTION).toBe(false);
+    expect(loadEnv(validEnvSource({ OPENROUTER_ALLOW_DATA_COLLECTION: "true" })).OPENROUTER_ALLOW_DATA_COLLECTION).toBe(true);
   });
 });

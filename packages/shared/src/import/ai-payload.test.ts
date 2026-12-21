@@ -77,16 +77,22 @@ describe("buildAiRequestBody", () => {
       temperature: 0,
       max_tokens: 4096,
       response_format: { type: "json_object" },
+      reasoning: { enabled: false },
       provider: { data_collection: "deny" },
       messages: buildMessages(EXTRACT_SYSTEM_PROMPT, { lines: [] }),
     });
+  });
+
+  it("allowDataCollection libera provedores que podem guardar o texto (data_collection allow)", () => {
+    const body = buildAiRequestBody({ primary: "a/x:free", fallback: null }, EXTRACT_SYSTEM_PROMPT, {}, { allowDataCollection: true });
+    expect(body.provider).toEqual({ data_collection: "allow" });
   });
 
   it("sem reserva, models tem só o principal", () => {
     expect(buildAiRequestBody({ primary: "a/x:free", fallback: null }, EXTRACT_SYSTEM_PROMPT, {}).models).toEqual(["a/x:free"]);
   });
 
-  it("modelos padrão: Gemma como principal e Nemotron como reserva", () => {
-    expect(DEFAULT_AI_MODELS).toEqual({ primary: "google/gemma-4-31b-it:free", fallback: "nvidia/nemotron-3-ultra-550b-a55b:free" });
+  it("modelos padrão: Gemma como principal e Nemotron 3.5 Lightning como reserva", () => {
+    expect(DEFAULT_AI_MODELS).toEqual({ primary: "google/gemma-4-31b-it:free", fallback: "nvidia/nemotron-3.5-lightning:free" });
   });
 });

@@ -54,6 +54,12 @@ describe("POST /imports/pdf-extract", () => {
     expect(row).toMatchObject({ description: "PADARIA BOM PAO", type: "income" });
   });
 
+  it("valores devolvidos dentro da descrição são retirados dela", async () => {
+    const { ai } = fakeImportAi({ extract: () => [{ i: 0, date: "03/11", description: "PADARIA EXEMPLO -R$ 48,90", amount: "-R$ 48,90" }] });
+    const [row] = rowsOf(await extract(await setup(ai), ["03/11/2026 PADARIA EXEMPLO -R$ 48,90"]));
+    expect(row).toMatchObject({ description: "PADARIA EXEMPLO", amountCents: 4890, type: "expense" });
+  });
+
   it("linhas enviadas à IA não têm CPF nem linhas de saldo", async () => {
     const { ai, calls } = fakeImportAi();
     await extract(await setup(ai), ["03/11 PIX FULANO 123.456.789-09 48,90", "SALDO DO DIA 1.000,00"]);

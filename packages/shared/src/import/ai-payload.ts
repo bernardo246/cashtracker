@@ -70,23 +70,30 @@ export function buildMessages(system: string, data: unknown): { role: "system" |
 export interface AiModels { primary: string; fallback: string | null }
 export const DEFAULT_AI_MODELS: AiModels = {
   primary: "google/gemma-4-31b-it:free",
-  fallback: "nvidia/nemotron-3-ultra-550b-a55b:free",
+  // nemotron-3-ultra estava "DEGRADED" em 2026-12-20; o 3.5 Lightning respondeu em ~2 s nos testes reais
+  fallback: "nvidia/nemotron-3.5-lightning:free",
 };
 export const AI_MAX_TOKENS = 4096;
 
 /**
  * Corpo exato do pedido ao OpenRouter (sem o header Authorization). Usado pela API e pela prévia local.
- * `models` liga a troca automática para o modelo de reserva; `data_collection: "deny"` só aceita
- * provedores que não guardam o texto (S7).
+ * `models` liga a troca automática para o modelo de reserva; por padrão `data_collection: "deny"` só aceita
+ * provedores que não guardam o texto (S7). `allowDataCollection` libera os demais (decisão do dono, via env).
  */
-export function buildAiRequestBody(models: AiModels, system: string, data: unknown) {
+export function buildAiRequestBody(
+  models: AiModels, system: string, data: unknown, opts: { allowDataCollection?: boolean } = {},
+) {
   return {
     model: models.primary,
     models: models.fallback ? [models.primary, models.fallback] : [models.primary],
     temperature: 0,
     max_tokens: AI_MAX_TOKENS,
     response_format: { type: "json_object" as const },
-    provider: { data_collection: "deny" as const },
+    // Modelos de raciocínio gastam o max_tokens "pensando" e devolvem a resposta vazia (medido em 2026-12-20:
+    // 37 s e 0 caracteres com raciocínio; 3 s com ele desligado). Classificar não precisa de raciocínio.
+    reasoning: { enabled: false },
+    // "deny" (padrão): só provedores que não guardam o texto. "allow": decisão explícita do dono do app (env).
+    provider: { data_collection: opts.allowDataCollection ? ("allow" as const) : ("deny" as const) },
     messages: buildMessages(system, data),
   };
 }

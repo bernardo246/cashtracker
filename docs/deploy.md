@@ -180,14 +180,16 @@ Sem estas variáveis a importação funciona igual, só que sem IA: as linhas qu
    |---|---|
    | `OPENROUTER_API_KEY` | a chave (segredo; nunca commite) |
    | `OPENROUTER_MODEL` | opcional; padrão `google/gemma-4-31b-it:free` |
-   | `OPENROUTER_FALLBACK_MODEL` | opcional; padrão `nvidia/nemotron-3-ultra-550b-a55b:free`; `none` desliga |
+   | `OPENROUTER_FALLBACK_MODEL` | opcional; padrão `nvidia/nemotron-3.5-lightning:free`; `none` desliga |
+   | `OPENROUTER_ALLOW_DATA_COLLECTION` | opcional; padrão `false`. `true` aceita provedores que podem guardar/usar o texto (vários modelos `:free` só funcionam assim) |
 
    **Não** defina `AI_DEBUG_LOG_PAYLOAD` em produção (a API recusa iniciar).
 
 **Como a API usa a IA:**
 - **O que é enviado:** só a descrição de cada linha, sem CPF, CNPJ, cartão, conta, e-mail, telefone nem saldo, e o tipo (saída/entrada). Nunca valores, datas ou dados da conta. Linhas de PDF não reconhecidas vão inteiras, já sem esses dados.
 - **Modelo de reserva:** cada pedido leva `models: [principal, reserva]`; o OpenRouter troca sozinho se o principal falhar.
-- **Privacidade:** cada pedido leva `provider: { data_collection: "deny" }`, para usar só provedores que **não guardam** o texto. Se o modelo gratuito escolhido não tiver nenhum provedor assim, o pedido falha e as linhas caem em "Outros". Nesse caso, escolha outro modelo `:free` ou, nas configurações de privacidade da conta OpenRouter, avalie conscientemente permitir provedores que registram prompts (o aviso da tela de importação já diz que o serviço de IA pode guardar o texto).
+- **Privacidade:** por padrão cada pedido leva `provider: { data_collection: "deny" }`, para usar só provedores que **não guardam** o texto. Em 2026-12-20, nenhum modelo `:free` testado funcionava assim (os compatíveis estavam sem cota e os demais exigem liberar treino). Com `OPENROUTER_ALLOW_DATA_COLLECTION=true` o pedido leva `data_collection: "allow"` e esses modelos passam a responder; os provedores podem então guardar/usar as descrições **já sem** CPF, CNPJ, conta, cartão, e-mail, telefone e saldo. A conta do OpenRouter também precisa permitir isso em https://openrouter.ai/settings/privacy. O aviso da tela de importação já diz que o serviço de IA pode guardar o texto.
+- **Raciocínio desligado:** cada pedido leva `reasoning: { enabled: false }`. Modelos de raciocínio gastavam todo o limite de tokens "pensando" e devolviam resposta vazia (37 s); desligado, a classificação de 20 linhas leva ~2 s.
 - **Novas tentativas:** até 3 por bloco de 100 linhas, com espera de 1 s e 2 s (ou o que o OpenRouter pedir, até 5 s), num orçamento de 45 s por importação. Erros de configuração (chave inválida, sem crédito) não são repetidos.
 - **Guardrails (opcional):** em **Settings → Guardrails** você pode cadastrar regex com a ação **redact** como segunda rede de proteção (CPF, CNPJ, cartão, conta, e-mail, telefone).
 

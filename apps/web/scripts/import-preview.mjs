@@ -95,7 +95,9 @@ const MODELS = {
   primary: process.env.OPENROUTER_MODEL || DEFAULT_AI_MODELS.primary,
   fallback: process.env.OPENROUTER_FALLBACK_MODEL || DEFAULT_AI_MODELS.fallback,
 };
-const requestBody = (system, data) => buildAiRequestBody(MODELS, system, data);
+const ALLOW_DATA_COLLECTION = process.env.OPENROUTER_ALLOW_DATA_COLLECTION === "true";
+const requestBody = (system, data) =>
+  buildAiRequestBody(MODELS, system, data, { allowDataCollection: ALLOW_DATA_COLLECTION });
 
 async function previewFile(file, opts) {
   const name = basename(file);
