@@ -6,6 +6,8 @@ const R = "[removido]";
 export function redactPersonalData(s: string): string {
   if (isBalanceLine(s)) return R;
   return s
+    .replace(/[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{2,63}/g, R) // e-mail (partes com tamanho máximo: S6)
+    .replace(/(?:\+55\s?)?(?:\(\d{2}\)\s?|\b\d{2}\s)?\b9?\d{4}-\d{4}\b/g, R) // telefone
     .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g, R) // CNPJ
     .replace(/\d{3}\.\d{3}\.\d{3}-\d{2}/g, R) // CPF
     .replace(/(?<![\d,.])(?:\d[ -]?){12,18}\d(?![\d,])/g, R) // cartão (13–19 dígitos)

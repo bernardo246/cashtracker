@@ -16,3 +16,16 @@ it("CPF sem máscara (11 dígitos) e CNPJ sem máscara (14 dígitos)", () => {
   expect(redactPersonalData("PIX 12345678909 FULANO")).toBe("PIX [removido] FULANO");
   expect(redactPersonalData("TED 12345678000190 EMPRESA")).toBe("TED [removido] EMPRESA");
 });
+
+it("remove e-mail e telefone", () => {
+  expect(redactPersonalData("PIX PARA fulano.silva+x@gmail.com LOJA")).toBe("PIX PARA [removido] LOJA");
+  expect(redactPersonalData("PIX CEL (11) 98765-4321")).toBe("PIX CEL [removido]");
+  expect(redactPersonalData("PIX CEL 11 98765-4321")).toBe("PIX CEL [removido]");
+  expect(redactPersonalData("TEL 3456-7890 LOJA")).toBe("TEL [removido] LOJA");
+  expect(redactPersonalData("PIX +55 11 98765-4321")).toBe("PIX [removido]");
+});
+
+it("valores e datas não são confundidos com telefone", () => {
+  expect(redactPersonalData("03/11 PADARIA 1.234,56")).toBe("03/11 PADARIA 1.234,56");
+  expect(redactPersonalData("COMPRA 12:30 LOJA 99,90")).toBe("COMPRA 12:30 LOJA 99,90");
+});
