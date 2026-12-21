@@ -14,7 +14,7 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 ## Sumário
 
 1. [Funcionalidades](#funcionalidades)
-2. [Arquitetura](#arquitetura)
+2. [Arquitetura](#arquitetura) — inclui [escalabilidade: do MVP ao produto](#escalabilidade-do-mvp-ao-produto)
 3. [Como rodar localmente](#como-rodar-localmente)
 4. [Stack](#stack)
 5. [Decisões técnicas](#decisões-técnicas)
@@ -64,6 +64,46 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - **Backend** (Fastify, TypeScript) em container **Docker** no **Render**.
 - **Banco** Postgres no **Supabase**, usado apenas como banco (sem Supabase Auth, sem RLS). Somente a API acessa o banco.
 - O navegador fala **apenas com o domínio da Vercel**. Um *rewrite* do Next.js encaminha `/api/*` para o Render. Assim todos os cookies são de primeira parte (ver [decisões](#decisões-técnicas)).
+
+---
+
+### Escalabilidade: do MVP ao produto
+
+A arquitetura atual é de **MVP**. O desenho já permite escalar: a API não guarda estado entre requisições, a autenticação é por JWT, o extrato é lido no navegador e o banco é Postgres atrás de pooler. O que limita hoje são os **planos grátis** e **algumas peças que supõem uma única instância** da API. A estratégia é **escalar horizontalmente** (mais máquinas) e, antes disso, aumentar as máquinas atuais (vertical) para sair do nível de MVP.
+
+#### Infraestrutura base
+
+| Elemento | Hoje | Gargalo ao crescer | Escala horizontal | Escala vertical |
+|---|---|---|---|---|
+| **Frontend** (Vercel) | Hobby, proxy `/api/*` | Hobby proíbe uso comercial; o proxy soma latência | **Já escala sozinho**: CDN e funções da Vercel replicam automaticamente. Só falta o plano Pro | Não se aplica: a Vercel gerencia |
+| **API** (Render) | 1 instância Free de 512 MB, dorme após 15 min | Cold start, uma máquina só, sem redundância | **Pronta no desenho**, porque não guarda estado. Precisa de: plano pago, 2 ou mais instâncias atrás do balanceador, autoscaling por CPU e memória, e tirar do processo o que é estado local (linhas abaixo) | Subir para 1–2 GB e 1–2 vCPU (argon2). Ganho rápido, mas com teto e ponto único de falha |
+| **Banco** (Supabase Postgres) | Free, 500 MB, pooler | Espaço, conexões, pausa, backup | **Leitura:** réplicas para relatórios. **Escrita:** não escala horizontalmente de forma simples; o caminho é particionar `transactions` e, muito depois, sharding por usuário. O pooler já deixa N instâncias da API dividirem as conexões | **Caminho principal do banco**: planos maiores (CPU, RAM, disco, conexões) seguram muita carga antes de precisar de réplica |
+| **Estado compartilhado** | Nenhum: limite de taxa na memória do processo | Com 2 instâncias, cada uma conta o limite sozinha | **Obrigatório**: Redis gerenciado (Upstash, Render Key Value) para limite de taxa e cache compartilhados | Um plano de Redis maior resolve por muito tempo |
+| **Jobs em segundo plano** | `setInterval` na API (limpeza de tokens) e cron do GitHub (keep-alive) | Com N instâncias o job roda N vezes; com a API dormindo, não roda | **Fila + workers separados** (BullMQ no Redis ou pg-boss no Postgres): mais workers processam mais jobs, cada job uma vez só. Cron gerenciado para tarefas periódicas | Worker maior só ajuda em job pesado |
+| **Observabilidade** | Logs do Render | Sem métricas, alertas nem rastreio | Necessária **para** escalar: logs centralizados com o id da instância, métricas por rota, Sentry | Não se aplica |
+| **Borda e segurança** | URL do Render pública | Quem chama direto escapa do proxy e dos limites | Cloudflare/WAF na frente; API em rede privada ou com segredo compartilhado Vercel→API | Não se aplica |
+
+#### Por funcionalidade
+
+| Funcionalidade | Exige | Gargalo hoje | Escala horizontal | Escala vertical |
+|---|---|---|---|---|
+| **Login Google e e-mail/senha** | CPU (argon2), banco (refresh tokens) | argon2 pesado em 512 MB; limite de taxa em memória | Mais instâncias dividem os logins; a rotação de tokens já usa lock no Postgres. **Falta o limite de taxa no Redis** | Mais CPU por instância; manter o argon2 forte e escalar com máquinas |
+| **Esqueci a senha** | E-mail transacional | Brevo Free: 300/dia; sem domínio próprio, cai no spam; envio dentro da requisição | E-mail vai para uma **fila**; N workers enviam com nova tentativa; o provedor (SES, Resend pago) escala do lado dele | Não se aplica: o limite é do provedor |
+| **Lançamentos** | Leitura e escrita simples, paginação por cursor | Pouco: o índice certo já existe | A API escala com instâncias; escritas no primário, listagens podem ir à réplica (logo após salvar, ler do primário). Com milhões de linhas, **particionar por mês ou por usuário** | Banco maior aguenta muito volume antes de particionar |
+| **Dashboards** | Somas por mês e categoria | Recalcula a cada abertura de tela | **Réplicas de leitura**, **cache no Redis** por usuário e mês, e tabela de agregados mensais | Mais RAM mantém os índices em memória e acelera as somas, até certo volume |
+| **Categorias** | CRUD pequeno | Nenhum | Escala junto com a API; cache no cliente (React Query) | Não precisa |
+| **Importação: leitura do arquivo** | CPU no navegador | Nenhum no servidor | **Já é horizontal por natureza**: cada usuário processa no próprio aparelho | Não se aplica |
+| **Importação: categorização por IA** | Chamada externa lenta e instável | Roda dentro da requisição (até 45 s); o modelo grátis tem cota global pequena | **Fila + workers**: a requisição cria o job, a tela acompanha o progresso, N workers chamam a IA com controle de vazão global (Redis). **Cache por descrição** compartilhado. Modelo pago ou vários provedores | Máquina maior não ajuda: o tempo é de espera pela IA. Só a horizontal resolve |
+| **Importação: gravar e desfazer** | Transação de até 1.000 linhas | Bom; lotes grandes seguram locks | Escala com as instâncias da API; com volume alto, gravar em blocos dentro da transação | Banco maior grava lotes mais rápido |
+| **PWA** | Service worker e assets | Nenhum | **Já escala** via CDN e cache do navegador | Não se aplica |
+| **Keep-alive** | Cron externo | Só existe por causa do plano grátis | **Remover** quando API e banco forem pagos e sempre ligados | — |
+
+#### Ordem sugerida
+
+1. **API:** máquina maior agora; depois horizontal, com Redis (limite de taxa e cache) e jobs numa fila.
+2. **IA da importação:** só escala horizontalmente, com fila, workers e controle de vazão.
+3. **Banco:** vertical primeiro; depois réplicas para leitura e, por último, particionamento.
+4. **Frontend e leitura de extratos:** já escalam.
 
 ---
 
