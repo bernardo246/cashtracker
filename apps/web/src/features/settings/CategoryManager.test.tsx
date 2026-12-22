@@ -11,11 +11,11 @@ import { CategoryManager } from "./CategoryManager";
 vi.mock("@/lib/session", () => ({ useSession: () => sessionValue() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const cat = (id: string, name: string, type: "income" | "expense", archived = false): CategoryDto => ({
-  id, name, type, icon: "Wallet", color: "#3ECF8E", archived,
+const cat = (id: string, name: string, type: "income" | "expense", archived = false, isFallback = false): CategoryDto => ({
+  id, name, type, icon: "Wallet", color: "#3ECF8E", archived, isFallback,
 });
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const EXPENSES = [cat(ID(1), "Mercado", "expense"), cat(ID(2), "Antiga", "expense", true)];
+const EXPENSES = [cat(ID(1), "Mercado", "expense"), cat(ID(2), "Antiga", "expense", true), cat(ID(4), "Outros", "expense", false, true)];
 const INCOMES = [cat(ID(3), "Salário", "income")];
 
 beforeEach(() => {
@@ -115,5 +115,16 @@ describe("CategoryManager", () => {
     await waitFor(() =>
       expect(sessionMock.request).toHaveBeenCalledWith(`/categories/${ID(1)}`, { method: "PATCH", json: { archived: true } }),
     );
+  });
+});
+
+describe("categoria Outros protegida", () => {
+  it("não mostra arquivar nem excluir e explica para que serve", async () => {
+    wrap(<CategoryManager />);
+    const item = (await screen.findByText("Outros")).closest("li") as HTMLElement;
+    expect(within(item).queryByRole("button", { name: /Arquivar Outros/ })).not.toBeInTheDocument();
+    expect(within(item).queryByRole("button", { name: /Excluir Outros/ })).not.toBeInTheDocument();
+    expect(within(item).getByRole("button", { name: "Editar Outros" })).toBeInTheDocument();
+    expect(within(item).getByText("Usada quando nenhuma outra serve")).toBeInTheDocument();
   });
 });

@@ -21,6 +21,11 @@ import { createReportService } from "./modules/reports/reports.service.js";
 import { transactionRoutes } from "./modules/transactions/transactions.routes.js";
 import { createTransactionService } from "./modules/transactions/transactions.service.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
+import type { ImportAi } from "./modules/imports/ai.js";
+import type { RetryClock } from "./modules/imports/ai-retry.js";
+import { importRoutes } from "./modules/imports/imports.routes.js";
+import { createImportService } from "./modules/imports/imports.service.js";
+import { createOpenRouterAi } from "./modules/imports/openrouter.js";
 import { createAuthService } from "./modules/auth/auth.service.js";
 import { createGoogleClient, DEFAULT_GOOGLE_ENDPOINTS, type GoogleEndpoints } from "./modules/auth/google-client.js";
 import { googleRoutes } from "./modules/auth/google.routes.js";
@@ -37,6 +42,8 @@ export type AppDeps = {
   onBackgroundTask?: (task: Promise<unknown>) => void; // testes aguardam trabalho em segundo plano
   logStream?: { write(msg: string): void }; // testes capturam logs
   google?: GoogleEndpoints; // padrão: endpoints reais do Google (spec §6.4); testes usam o servidor falso
+  importAi?: ImportAi | null; // IA da importação; null = sem IA (histórico, regras e "Outros")
+  aiClock?: RetryClock; // testes trocam por um relógio que não espera
 };
 
 // Fastify 5.12 trata `trustProxy: <número>` como "não confiar em ninguém" (fail closed), então
@@ -125,6 +132,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(categoryRoutes, { env: deps.env, categories: createCategoryService(deps.db, deps.now) });
   await app.register(transactionRoutes, { env: deps.env, transactions: createTransactionService(deps.db, deps.now) });
+
+  await app.register(importRoutes, {
+    env: deps.env,
+    imports: createImportService(
+      deps.db,
+      // undefined = padrão do ambiente (OpenRouter se houver chave); null = sem IA (testes)
+      deps.importAi !== undefined ? deps.importAi : deps.env.OPENROUTER_API_KEY ? createOpenRouterAi(deps.env, fetch, app.log) : null,
+      { now: deps.now, clock: deps.aiClock, log: app.log },
+    ),
+  });
 
   await app.register(reportRoutes, { env: deps.env, reports: createReportService(deps.db, deps.sql, deps.now) });
 

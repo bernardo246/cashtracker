@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ImportHistory } from "@/features/import/ImportHistory";
 import { CategoryManager } from "@/features/settings/CategoryManager";
 import { InstallAppButton } from "@/features/settings/InstallAppButton";
 import { ProfileForm } from "@/features/settings/ProfileForm";
@@ -21,6 +22,9 @@ export default function Page() {
       </Section>
       <Section title="Categorias">
         <CategoryManager />
+      </Section>
+      <Section title="Importações">
+        <ImportHistory />
       </Section>
       <InstallAppButton />
     </div>

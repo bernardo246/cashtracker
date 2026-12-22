@@ -207,3 +207,38 @@ describe("categorias: rate limit autenticado (300/min por usuário)", () => {
     expect((await call(b.accessToken, "GET", "/categories?type=income")).statusCode).toBe(200);
   });
 });
+
+describe("categorias: Outros protegido", () => {
+  const PROTECTED = { code: "CATEGORY_PROTECTED", message: "A categoria Outros não pode ser apagada." };
+
+  it("usuário novo: isFallback só nas duas Outros", async () => {
+    const { accessToken } = await registerUser(app);
+    const list = (await call(accessToken, "GET", "/categories")).json<CategoryDto[]>();
+    expect(list.filter((c) => c.isFallback).map((c) => [c.name, c.type]).sort()).toEqual([["Outros", "expense"], ["Outros", "income"]]);
+    expect(list.filter((c) => !c.isFallback)).toHaveLength(12);
+  });
+
+  it("DELETE da Outros → 400 CATEGORY_PROTECTED", async () => {
+    const { accessToken } = await registerUser(app);
+    const outros = (await call(accessToken, "GET", "/categories?type=expense")).json<CategoryDto[]>().find((c) => c.isFallback)!;
+    const res = await call(accessToken, "DELETE", `/categories/${outros.id}`);
+    expect(res.statusCode).toBe(400);
+    expect(res.json<Err>().error).toMatchObject(PROTECTED);
+  });
+
+  it("PATCH archived:true na Outros → 400 CATEGORY_PROTECTED", async () => {
+    const { accessToken } = await registerUser(app);
+    const outros = (await call(accessToken, "GET", "/categories?type=income")).json<CategoryDto[]>().find((c) => c.isFallback)!;
+    const res = await call(accessToken, "PATCH", `/categories/${outros.id}`, { archived: true });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<Err>().error).toMatchObject(PROTECTED);
+  });
+
+  it("renomear a Outros é permitido e ela continua protegida", async () => {
+    const { accessToken } = await registerUser(app);
+    const outros = (await call(accessToken, "GET", "/categories?type=expense")).json<CategoryDto[]>().find((c) => c.isFallback)!;
+    const res = await call(accessToken, "PATCH", `/categories/${outros.id}`, { name: "Diversos" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<CategoryDto>()).toMatchObject({ name: "Diversos", isFallback: true });
+  });
+});

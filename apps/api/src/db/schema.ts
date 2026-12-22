@@ -4,6 +4,7 @@ import {
   boolean,
   date,
   index,
+  integer,
   pgSchema,
   text,
   timestamp,
@@ -92,9 +93,31 @@ export const categories = app.table(
     icon: text("icon").notNull(),
     color: text("color").notNull(),
     archivedAt: tz("archived_at"),
+    isFallback: boolean("is_fallback").notNull().default(false),
     createdAt: tz("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("categories_user_type_name_uq").on(t.userId, t.type, sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex("categories_user_type_name_uq").on(t.userId, t.type, sql`lower(${t.name})`),
+    uniqueIndex("categories_user_type_fallback_uq").on(t.userId, t.type).where(sql`${t.isFallback}`),
+  ],
+);
+
+export const imports = app.table(
+  "imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    format: text("format", { enum: ["ofx", "csv", "pdf"] }).notNull(),
+    typeFilter: text("type_filter", { enum: ["all", "expense", "income"] }).notNull(),
+    periodFrom: date("period_from", { mode: "string" }),
+    periodTo: date("period_to", { mode: "string" }),
+    rowCount: integer("row_count").notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("imports_user_created_idx").on(t.userId, t.createdAt.desc())],
 );
 
 export const transactions = app.table(
@@ -111,11 +134,18 @@ export const transactions = app.table(
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
     occurredOn: date("occurred_on", { mode: "string" }).notNull(),
     description: text("description"),
+    importId: uuid("import_id").references(() => imports.id, { onDelete: "cascade" }),
+    sourceDescription: text("source_description"),
+    sourceKey: text("source_key"),
+    externalId: text("external_id"),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
   },
   (t) => [
     index("transactions_user_date_idx").on(t.userId, t.occurredOn.desc(), t.id.desc()),
     index("transactions_category_idx").on(t.categoryId),
+    index("transactions_user_source_key_idx").on(t.userId, t.type, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
+    index("transactions_user_external_idx").on(t.userId, t.externalId).where(sql`${t.externalId} IS NOT NULL`),
+    index("transactions_import_idx").on(t.importId).where(sql`${t.importId} IS NOT NULL`),
   ],
 );

@@ -106,22 +106,30 @@ function CategoryList({
                 Arquivada
               </span>
             ) : null}
+            {c.isFallback ? (
+              <span className="truncate text-xs text-text-secondary">Usada quando nenhuma outra serve</span>
+            ) : null}
           </div>
           <Button variant="ghost" size="icon" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}>
             <Pencil aria-hidden="true" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`${c.archived ? "Desarquivar" : "Arquivar"} ${c.name}`}
-            disabled={update.isPending}
-            onClick={() => void toggleArchive(c)}
-          >
-            {c.archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-          </Button>
-          <Button variant="ghost" size="icon" aria-label={`Excluir ${c.name}`} onClick={() => onDelete(c)}>
-            <Trash2 aria-hidden="true" />
-          </Button>
+          {/* "Outros" é o destino garantido da importação: não pode ser arquivada nem excluída */}
+          {c.isFallback ? null : (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`${c.archived ? "Desarquivar" : "Arquivar"} ${c.name}`}
+                disabled={update.isPending}
+                onClick={() => void toggleArchive(c)}
+              >
+                {c.archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
+              </Button>
+              <Button variant="ghost" size="icon" aria-label={`Excluir ${c.name}`} onClick={() => onDelete(c)}>
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </>
+          )}
         </li>
       ))}
     </ul>

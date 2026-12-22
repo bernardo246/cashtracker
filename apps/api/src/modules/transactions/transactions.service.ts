@@ -65,7 +65,7 @@ function monthRange(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: `${next}-01` };
 }
 
-function assertUsable(category: CategoryRow, type: TransactionType): void {
+export function assertUsable(category: CategoryRow, type: TransactionType): void {
   if (category.archivedAt !== null) throw badRequest("CATEGORY_ARCHIVED", ARCHIVED_MSG);
   if (category.type !== type) throw typeMismatch();
 }

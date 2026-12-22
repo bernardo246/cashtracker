@@ -3,6 +3,10 @@ import { DEFAULT_CATEGORIES, CATEGORY_ICONS, CATEGORY_COLORS } from "../categori
 import {
   byCategoryQuery,
   categoryUpdateInput,
+  importCommitInput,
+  importPdfExtractInput,
+  importSuggestInput,
+  parsedRowSchema,
   forgotPasswordInput,
   loginInput,
   monthlyQuery,
@@ -85,5 +89,38 @@ describe("categories", () => {
       expect(CATEGORY_ICONS).toContain(c.icon);
       expect(CATEGORY_COLORS).toContain(c.color);
     }
+  });
+});
+
+describe("schemas de importação", () => {
+  const row = {
+    occurredOn: "2026-11-03", description: "IFOOD *PIZZARIA", amountCents: 4890, type: "expense",
+    externalId: null, origin: "ofx",
+  };
+  it("importSuggestInput rejeita vazio e 1.001 linhas", () => {
+    expect(importSuggestInput.safeParse({ rows: [] }).success).toBe(false);
+    expect(importSuggestInput.safeParse({ rows: Array(1001).fill(row) }).success).toBe(false);
+    expect(importSuggestInput.safeParse({ rows: [row] }).success).toBe(true);
+  });
+  it("parsedRowSchema rejeita valor 0, origin desconhecida e campo extra (S3)", () => {
+    expect(parsedRowSchema.safeParse({ ...row, amountCents: 0 }).success).toBe(false);
+    expect(parsedRowSchema.safeParse({ ...row, origin: "xlsx" }).success).toBe(false);
+    expect(parsedRowSchema.safeParse({ ...row, sourceKey: "X" }).success).toBe(false);
+  });
+  it("parsedRowSchema saneia a descrição e rejeita a que fica vazia (S4)", () => {
+    expect(parsedRowSchema.parse({ ...row, description: "a\u0000b" }).description).toBe("ab");
+    expect(parsedRowSchema.safeParse({ ...row, description: "\u200B\u0000" }).success).toBe(false);
+  });
+  it("importPdfExtractInput rejeita linha longa e período invertido", () => {
+    const ok = { lines: ["x"], periodFrom: "2026-11-01", periodTo: "2026-11-30" };
+    expect(importPdfExtractInput.safeParse(ok).success).toBe(true);
+    expect(importPdfExtractInput.safeParse({ ...ok, lines: ["x".repeat(301)] }).success).toBe(false);
+    expect(importPdfExtractInput.safeParse({ ...ok, periodFrom: "2026-12-01" }).success).toBe(false);
+  });
+  it("importCommitInput aceita linha válida, reduz fileName ao nome e rejeita userId", () => {
+    const ok = { fileName: "../../etc/passwd", format: "ofx", typeFilter: "all", rows: [{ ...row, categoryId: crypto.randomUUID() }] };
+    expect(importCommitInput.parse(ok).fileName).toBe("passwd");
+    expect(importCommitInput.parse({ ...ok, fileName: "C:\\x\\extrato.ofx" }).fileName).toBe("extrato.ofx");
+    expect(importCommitInput.safeParse({ ...ok, userId: crypto.randomUUID() }).success).toBe(false);
   });
 });

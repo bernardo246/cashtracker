@@ -14,7 +14,7 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 ## Sumário
 
 1. [Funcionalidades](#funcionalidades)
-2. [Arquitetura](#arquitetura)
+2. [Arquitetura](#arquitetura) — inclui [escalabilidade: do MVP ao produto](#escalabilidade-do-mvp-ao-produto)
 3. [Como rodar localmente](#como-rodar-localmente)
 4. [Stack](#stack)
 5. [Decisões técnicas](#decisões-técnicas)
@@ -35,6 +35,7 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - **"Esqueceu a sua senha?"**: link de redefinição por e-mail, uso único, expira em 30 min.
 - Lançamentos de **entrada** e **saída**: valor (R$), categoria, data e descrição opcional. Listar, editar e excluir.
 - **Categorias**: cada usuário começa com um conjunto padrão e pode criar, renomear e arquivar as suas. Categorias são separadas por tipo (entrada/saída).
+- **Importação de extrato** (OFX, CSV/TXT e PDF em beta): o arquivo é lido no navegador, cada linha chega com uma categoria sugerida (histórico → regras → IA opcional → "Outros"), passa por **revisão obrigatória** com aviso de duplicados e transferências, e a importação inteira pode ser **desfeita** em Ajustes.
 - **Dashboards**
   - **Gastos por categoria**: gráfico de barras (uma barra por categoria) do mês selecionado, com navegação ‹ › entre meses e atalho "Ano todo".
   - **Entradas por categoria**: mesmo formato, para as entradas.
@@ -64,6 +65,46 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - **Backend** (Fastify, TypeScript) em container **Docker** no **Render**.
 - **Banco** Postgres no **Supabase**, usado apenas como banco (sem Supabase Auth, sem RLS). Somente a API acessa o banco.
 - O navegador fala **apenas com o domínio da Vercel**. Um *rewrite* do Next.js encaminha `/api/*` para o Render. Assim todos os cookies são de primeira parte (ver [decisões](#decisões-técnicas)).
+
+---
+
+### Escalabilidade: do MVP ao produto
+
+A arquitetura atual é de **MVP**. O desenho já permite escalar: a API não guarda estado entre requisições, a autenticação é por JWT, o extrato é lido no navegador e o banco é Postgres atrás de pooler. O que limita hoje são os **planos grátis** e **algumas peças que supõem uma única instância** da API. A estratégia é **escalar horizontalmente** (mais máquinas) e, antes disso, aumentar as máquinas atuais (vertical) para sair do nível de MVP.
+
+#### Infraestrutura base
+
+| Elemento | Hoje | Gargalo ao crescer | Escala horizontal | Escala vertical |
+|---|---|---|---|---|
+| **Frontend** (Vercel) | Hobby, proxy `/api/*` | Hobby proíbe uso comercial; o proxy soma latência | **Já escala sozinho**: CDN e funções da Vercel replicam automaticamente. Só falta o plano Pro | Não se aplica: a Vercel gerencia |
+| **API** (Render) | 1 instância Free de 512 MB, dorme após 15 min | Cold start, uma máquina só, sem redundância | **Pronta no desenho**, porque não guarda estado. Precisa de: plano pago, 2 ou mais instâncias atrás do balanceador, autoscaling por CPU e memória, e tirar do processo o que é estado local (linhas abaixo) | Subir para 1–2 GB e 1–2 vCPU (argon2). Ganho rápido, mas com teto e ponto único de falha |
+| **Banco** (Supabase Postgres) | Free, 500 MB, pooler | Espaço, conexões, pausa, backup | **Leitura:** réplicas para relatórios. **Escrita:** não escala horizontalmente de forma simples; o caminho é particionar `transactions` e, muito depois, sharding por usuário. O pooler já deixa N instâncias da API dividirem as conexões | **Caminho principal do banco**: planos maiores (CPU, RAM, disco, conexões) seguram muita carga antes de precisar de réplica |
+| **Estado compartilhado** | Nenhum: limite de taxa na memória do processo | Com 2 instâncias, cada uma conta o limite sozinha | **Obrigatório**: Redis gerenciado (Upstash, Render Key Value) para limite de taxa e cache compartilhados | Um plano de Redis maior resolve por muito tempo |
+| **Jobs em segundo plano** | `setInterval` na API (limpeza de tokens) e cron do GitHub (keep-alive) | Com N instâncias o job roda N vezes; com a API dormindo, não roda | **Fila + workers separados** (BullMQ no Redis ou pg-boss no Postgres): mais workers processam mais jobs, cada job uma vez só. Cron gerenciado para tarefas periódicas | Worker maior só ajuda em job pesado |
+| **Observabilidade** | Logs do Render | Sem métricas, alertas nem rastreio | Necessária **para** escalar: logs centralizados com o id da instância, métricas por rota, Sentry | Não se aplica |
+| **Borda e segurança** | URL do Render pública | Quem chama direto escapa do proxy e dos limites | Cloudflare/WAF na frente; API em rede privada ou com segredo compartilhado Vercel→API | Não se aplica |
+
+#### Por funcionalidade
+
+| Funcionalidade | Exige | Gargalo hoje | Escala horizontal | Escala vertical |
+|---|---|---|---|---|
+| **Login Google e e-mail/senha** | CPU (argon2), banco (refresh tokens) | argon2 pesado em 512 MB; limite de taxa em memória | Mais instâncias dividem os logins; a rotação de tokens já usa lock no Postgres. **Falta o limite de taxa no Redis** | Mais CPU por instância; manter o argon2 forte e escalar com máquinas |
+| **Esqueci a senha** | E-mail transacional | Brevo Free: 300/dia; sem domínio próprio, cai no spam; envio dentro da requisição | E-mail vai para uma **fila**; N workers enviam com nova tentativa; o provedor (SES, Resend pago) escala do lado dele | Não se aplica: o limite é do provedor |
+| **Lançamentos** | Leitura e escrita simples, paginação por cursor | Pouco: o índice certo já existe | A API escala com instâncias; escritas no primário, listagens podem ir à réplica (logo após salvar, ler do primário). Com milhões de linhas, **particionar por mês ou por usuário** | Banco maior aguenta muito volume antes de particionar |
+| **Dashboards** | Somas por mês e categoria | Recalcula a cada abertura de tela | **Réplicas de leitura**, **cache no Redis** por usuário e mês, e tabela de agregados mensais | Mais RAM mantém os índices em memória e acelera as somas, até certo volume |
+| **Categorias** | CRUD pequeno | Nenhum | Escala junto com a API; cache no cliente (React Query) | Não precisa |
+| **Importação: leitura do arquivo** | CPU no navegador | Nenhum no servidor | **Já é horizontal por natureza**: cada usuário processa no próprio aparelho | Não se aplica |
+| **Importação: categorização por IA** | Chamada externa lenta e instável | Roda dentro da requisição (até 45 s); o modelo grátis tem cota global pequena | **Fila + workers**: a requisição cria o job, a tela acompanha o progresso, N workers chamam a IA com controle de vazão global (Redis). **Cache por descrição** compartilhado. Modelo pago ou vários provedores | Máquina maior não ajuda: o tempo é de espera pela IA. Só a horizontal resolve |
+| **Importação: gravar e desfazer** | Transação de até 1.000 linhas | Bom; lotes grandes seguram locks | Escala com as instâncias da API; com volume alto, gravar em blocos dentro da transação | Banco maior grava lotes mais rápido |
+| **PWA** | Service worker e assets | Nenhum | **Já escala** via CDN e cache do navegador | Não se aplica |
+| **Keep-alive** | Cron externo | Só existe por causa do plano grátis | **Remover** quando API e banco forem pagos e sempre ligados | — |
+
+#### Ordem sugerida
+
+1. **API:** máquina maior agora; depois horizontal, com Redis (limite de taxa e cache) e jobs numa fila.
+2. **IA da importação:** só escala horizontalmente, com fila, workers e controle de vazão.
+3. **Banco:** vertical primeiro; depois réplicas para leitura e, por último, particionamento.
+4. **Frontend e leitura de extratos:** já escalam.
 
 ---
 
@@ -120,6 +161,25 @@ pnpm dev
 
 ---
 
+### Importação de extrato: ferramentas locais
+
+Os extratos reais ficam em `docs/modelos_extrato/`, que **nunca** vai para o git. Três ferramentas leem essa pasta sem acessar a rede:
+
+```bash
+pnpm --filter @cash/web import:inspect docs/modelos_extrato/<arquivo>
+```
+Mostra o arquivo **mascarado** (dígitos viram `9` e nomes viram `X`), para ver a estrutura sem expor dados.
+
+```bash
+pnpm --filter @cash/web import:preview docs/modelos_extrato --comparar
+```
+Mostra **exatamente o que seria enviado à IA**, depois da remoção de CPF, CNPJ, conta, cartão e saldo. Grava um log por arquivo em `docs/modelos_extrato/_previa-ia/`. Com `--comparar`, o **terminal** mostra cada linha que iria para a IA como antes (`−`, com o trecho removido em vermelho) e depois (`+`, com o `[removido]` em verde); linhas sem alteração aparecem com `=`. O log traz o mesmo, com marcação de texto (`[-removido-]` / `{+[removido]+}`). Use `--tipo saidas` ou `--tipo entradas` para simular o filtro. O comando recusa gravar em pasta que não esteja ignorada pelo git.
+
+```bash
+pnpm --filter @cash/web import:check docs/modelos_extrato
+```
+Confere os leitores: para cada arquivo, mostra só o formato, as colunas detectadas, quantas linhas leu, o período e a **soma das saídas e das entradas**, para comparar com o extrato do banco. Não imprime nenhuma descrição.
+
 ## Stack
 
 | Camada | Tecnologia |
@@ -165,6 +225,8 @@ As versões exatas estão no [plano de implementação](docs/superpowers/plans/2
 | 20 | **Dashboards por categoria com barras em HTML**; Recharts só no gráfico mensal | Menos JavaScript e acessibilidade mais simples | Recharts em todos |
 | 21 | **CSP com `style-src 'unsafe-inline'`** e `upgrade-insecure-requests` só em HTTPS | Estilos inline do Next/Radix/Recharts; o upgrade quebraria o E2E e o dev em HTTP | CSP com nonce de estilo |
 | 22 | **`TRUST_PROXY_HOPS=2` em produção** | IP real do cliente atrás do edge da Vercel e do load balancer do Render | Confiar em qualquer `X-Forwarded-For` |
+| 23 | **Extrato lido no navegador; IA só como último recurso** (histórico → regras → IA → "Outros"), recebendo apenas a descrição sem dados pessoais e o tipo | O arquivo nunca sai do aparelho, custo zero, e a cada correção do usuário a IA é menos necessária | Enviar o arquivo ao servidor; mandar o extrato inteiro para a IA |
+| 24 | **Desfazer importação por lote** (`imports` + `transactions.import_id` com `ON DELETE CASCADE`) | Reversível dias depois, sem segurar transação aberta | Transação do banco aberta até o usuário confirmar |
 
 ---
 
@@ -176,8 +238,9 @@ As versões exatas estão no [plano de implementação](docs/superpowers/plans/2
 | `oauth_accounts` | `user_id`, `provider` (`google`), `provider_user_id` (`sub` do Google) | Único por (provider, sub). Vincula o Google ao usuário |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash` (SHA-256), `expires_at`, `revoked_at`, `replaced_by` | Só o hash é salvo |
 | `password_reset_tokens` | `user_id`, `token_hash`, `expires_at` (30 min), `used_at` | Uso único |
-| `categories` | `user_id`, `name`, `type` (`income`/`expense`), `icon` (nome Lucide), `color`, `archived_at` | Única por (usuário, tipo, nome) |
-| `transactions` | `user_id`, `category_id`, `type`, `amount_cents` (> 0), `occurred_on` (`date`), `description` | Índice em (`user_id`, `occurred_on`) |
+| `categories` | `user_id`, `name`, `type` (`income`/`expense`), `icon` (nome Lucide), `color`, `archived_at`, `is_fallback` | Única por (usuário, tipo, nome). "Outros" (`is_fallback`) não pode ser apagada nem arquivada |
+| `transactions` | `user_id`, `category_id`, `type`, `amount_cents` (> 0), `occurred_on` (`date`), `description`, `import_id`, `source_description`, `source_key`, `external_id` | Índice em (`user_id`, `occurred_on`). Os campos `source_*` e `external_id` (FITID) só existem em lançamentos importados |
+| `imports` | `user_id`, `file_name`, `format`, `type_filter`, `period_from`, `period_to`, `row_count` | Um lote por importação; apagar o lote apaga os lançamentos dele |
 
 **Categorias padrão** (criadas no primeiro login):
 

@@ -1,8 +1,11 @@
 "use client";
 
 import { currentMonthSaoPaulo, isMonthKey, type TransactionType } from "@cash/shared";
+import { Upload } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/features/reports/MonthPicker";
 import { TransactionFilters } from "@/features/transactions/TransactionFilters";
 import { TransactionList } from "@/features/transactions/TransactionList";
@@ -32,7 +35,15 @@ function Lancamentos() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Lançamentos</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Lançamentos</h1>
+        <Button asChild variant="secondary">
+          <Link href="/lancamentos/importar">
+            <Upload aria-hidden="true" />
+            Importar extrato
+          </Link>
+        </Button>
+      </div>
       <MonthPicker value={month} onChange={(m) => update({ mes: m })} />
       <TransactionFilters
         type={type}

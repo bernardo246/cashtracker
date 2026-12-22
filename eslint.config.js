@@ -16,8 +16,21 @@ export default tseslint.config(
   },
   { files: ["**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   {
+    // S2: SQL só via query builder ou template `sql` com parâmetros dentro dos módulos da API
+    files: ["apps/api/src/modules/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-properties": ["error", { object: "sql", property: "raw", message: "Proibido SQL cru: use o template sql`...` com parâmetros." }],
+      "no-restricted-syntax": ["error", { selector: "MemberExpression[property.name='unsafe']", message: "Proibido .unsafe(): use o template sql`...` com parâmetros." }],
+    },
+  },
+  {
     files: ["apps/web/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      // S5: extrato é texto de terceiros; só o escaping do React
+      "no-restricted-syntax": ["error", { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: "Proibido dangerouslySetInnerHTML (XSS)." }],
+    },
   },
 );
