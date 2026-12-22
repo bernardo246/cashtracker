@@ -88,7 +88,7 @@ describe("import:preview", () => {
   });
 
   it("o script não usa rede", () => {
-    const src = readFileSync(SCRIPT, "utf8") + readFileSync(join(WEB, "scripts/pdf-node.mjs"), "utf8");
+    const src = readFileSync(SCRIPT, "utf8") + readFileSync(join(WEB, "scripts/pdf-node.mjs"), "utf8") + readFileSync(join(WEB, "scripts/read-statement.mjs"), "utf8");
     for (const banned of ["fetch(", "node:http", "node:https", '"http"', '"https"']) expect(src).not.toContain(banned);
     expect(execFileSync("node", ["--check", SCRIPT]).toString()).toBe("");
   });

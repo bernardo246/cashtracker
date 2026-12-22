@@ -35,6 +35,7 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - **"Esqueceu a sua senha?"**: link de redefinição por e-mail, uso único, expira em 30 min.
 - Lançamentos de **entrada** e **saída**: valor (R$), categoria, data e descrição opcional. Listar, editar e excluir.
 - **Categorias**: cada usuário começa com um conjunto padrão e pode criar, renomear e arquivar as suas. Categorias são separadas por tipo (entrada/saída).
+- **Importação de extrato** (OFX, CSV/TXT e PDF em beta): o arquivo é lido no navegador, cada linha chega com uma categoria sugerida (histórico → regras → IA opcional → "Outros"), passa por **revisão obrigatória** com aviso de duplicados e transferências, e a importação inteira pode ser **desfeita** em Ajustes.
 - **Dashboards**
   - **Gastos por categoria**: gráfico de barras (uma barra por categoria) do mês selecionado, com navegação ‹ › entre meses e atalho "Ano todo".
   - **Entradas por categoria**: mesmo formato, para as entradas.
@@ -162,7 +163,7 @@ pnpm dev
 
 ### Importação de extrato: ferramentas locais
 
-Os extratos reais ficam em `docs/modelos_extrato/`, que **nunca** vai para o git. Duas ferramentas leem essa pasta sem acessar a rede:
+Os extratos reais ficam em `docs/modelos_extrato/`, que **nunca** vai para o git. Três ferramentas leem essa pasta sem acessar a rede:
 
 ```bash
 pnpm --filter @cash/web import:inspect docs/modelos_extrato/<arquivo>
@@ -173,6 +174,11 @@ Mostra o arquivo **mascarado** (dígitos viram `9` e nomes viram `X`), para ver 
 pnpm --filter @cash/web import:preview docs/modelos_extrato --comparar
 ```
 Mostra **exatamente o que seria enviado à IA**, depois da remoção de CPF, CNPJ, conta, cartão e saldo. Grava um log por arquivo em `docs/modelos_extrato/_previa-ia/`. Com `--comparar`, o **terminal** mostra cada linha que iria para a IA como antes (`−`, com o trecho removido em vermelho) e depois (`+`, com o `[removido]` em verde); linhas sem alteração aparecem com `=`. O log traz o mesmo, com marcação de texto (`[-removido-]` / `{+[removido]+}`). Use `--tipo saidas` ou `--tipo entradas` para simular o filtro. O comando recusa gravar em pasta que não esteja ignorada pelo git.
+
+```bash
+pnpm --filter @cash/web import:check docs/modelos_extrato
+```
+Confere os leitores: para cada arquivo, mostra só o formato, as colunas detectadas, quantas linhas leu, o período e a **soma das saídas e das entradas**, para comparar com o extrato do banco. Não imprime nenhuma descrição.
 
 ## Stack
 
@@ -219,6 +225,8 @@ As versões exatas estão no [plano de implementação](docs/superpowers/plans/2
 | 20 | **Dashboards por categoria com barras em HTML**; Recharts só no gráfico mensal | Menos JavaScript e acessibilidade mais simples | Recharts em todos |
 | 21 | **CSP com `style-src 'unsafe-inline'`** e `upgrade-insecure-requests` só em HTTPS | Estilos inline do Next/Radix/Recharts; o upgrade quebraria o E2E e o dev em HTTP | CSP com nonce de estilo |
 | 22 | **`TRUST_PROXY_HOPS=2` em produção** | IP real do cliente atrás do edge da Vercel e do load balancer do Render | Confiar em qualquer `X-Forwarded-For` |
+| 23 | **Extrato lido no navegador; IA só como último recurso** (histórico → regras → IA → "Outros"), recebendo apenas a descrição sem dados pessoais e o tipo | O arquivo nunca sai do aparelho, custo zero, e a cada correção do usuário a IA é menos necessária | Enviar o arquivo ao servidor; mandar o extrato inteiro para a IA |
+| 24 | **Desfazer importação por lote** (`imports` + `transactions.import_id` com `ON DELETE CASCADE`) | Reversível dias depois, sem segurar transação aberta | Transação do banco aberta até o usuário confirmar |
 
 ---
 
@@ -230,8 +238,9 @@ As versões exatas estão no [plano de implementação](docs/superpowers/plans/2
 | `oauth_accounts` | `user_id`, `provider` (`google`), `provider_user_id` (`sub` do Google) | Único por (provider, sub). Vincula o Google ao usuário |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash` (SHA-256), `expires_at`, `revoked_at`, `replaced_by` | Só o hash é salvo |
 | `password_reset_tokens` | `user_id`, `token_hash`, `expires_at` (30 min), `used_at` | Uso único |
-| `categories` | `user_id`, `name`, `type` (`income`/`expense`), `icon` (nome Lucide), `color`, `archived_at` | Única por (usuário, tipo, nome) |
-| `transactions` | `user_id`, `category_id`, `type`, `amount_cents` (> 0), `occurred_on` (`date`), `description` | Índice em (`user_id`, `occurred_on`) |
+| `categories` | `user_id`, `name`, `type` (`income`/`expense`), `icon` (nome Lucide), `color`, `archived_at`, `is_fallback` | Única por (usuário, tipo, nome). "Outros" (`is_fallback`) não pode ser apagada nem arquivada |
+| `transactions` | `user_id`, `category_id`, `type`, `amount_cents` (> 0), `occurred_on` (`date`), `description`, `import_id`, `source_description`, `source_key`, `external_id` | Índice em (`user_id`, `occurred_on`). Os campos `source_*` e `external_id` (FITID) só existem em lançamentos importados |
+| `imports` | `user_id`, `file_name`, `format`, `type_filter`, `period_from`, `period_to`, `row_count` | Um lote por importação; apagar o lote apaga os lançamentos dele |
 
 **Categorias padrão** (criadas no primeiro login):
 

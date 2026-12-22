@@ -20,7 +20,9 @@
     "preimport:inspect": "pnpm --filter @cash/shared build",
     "import:inspect": "node scripts/import-inspect.mjs",
     "preimport:preview": "pnpm --filter @cash/shared build",
-    "import:preview": "node scripts/import-preview.mjs"
+    "import:preview": "node scripts/import-preview.mjs",
+    "preimport:check": "pnpm --filter @cash/shared build",
+    "import:check": "node scripts/import-check.mjs"
   },
   "dependencies": {
     "@cash/shared": "workspace:*",

@@ -2,16 +2,14 @@
 // Nunca acessa a rede. Grava um log por arquivo numa pasta que precisa estar fora do git.
 // Uso: pnpm --filter @cash/web import:preview <arquivo-ou-pasta> [--tipo todas|saidas|entradas] [--comparar] [--saida <pasta>]
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
-  AI_CHUNK_SIZE, CATEGORIZE_SYSTEM_PROMPT, DEFAULT_AI_MODELS, DEFAULT_CATEGORIES, buildAiRequestBody, EXTRACT_SYSTEM_PROMPT, buildCategorizePayload,
-  buildExtractPayload, chunk, csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, matchRule,
-  parseOfx, parsePdfLines, readCsvTable, redactionDiff,
+  AI_CHUNK_SIZE, buildAiRequestBody, buildCategorizePayload, buildExtractPayload, CATEGORIZE_SYSTEM_PROMPT, chunk,
+  DEFAULT_AI_MODELS, DEFAULT_CATEGORIES, EXTRACT_SYSTEM_PROMPT, matchRule, redactionDiff,
 } from "@cash/shared";
-import { readPdfLinesNode } from "./pdf-node.mjs";
+import { BASE, readStatement, SUPPORTED } from "./read-statement.mjs";
 
 // Cores só no terminal de verdade (e respeitando NO_COLOR); redirecionado, usa marcação de texto estilo "word diff".
 const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -38,9 +36,6 @@ function diffBlock(title, texts, color) {
   return [...out, ""];
 }
 
-const SUPPORTED = new Set([".ofx", ".csv", ".txt", ".pdf"]);
-// pnpm --filter roda o script em apps/web; caminhos relativos valem a partir de onde o comando foi chamado
-const BASE = process.env.INIT_CWD ?? process.cwd();
 const DEFAULT_OUT = fileURLToPath(new URL("../../../docs/modelos_extrato/_previa-ia/", import.meta.url));
 
 function parseArgs(argv) {
@@ -69,26 +64,6 @@ function assertSafeOutput(dir) {
   process.exit(1);
 }
 
-function askHidden(question) {
-  if (!process.stdin.isTTY) return Promise.resolve(null);
-  return new Promise((done) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl._writeToOutput = (s) => { if (s.includes(question)) process.stdout.write(s); };
-    rl.question(question, (v) => { rl.close(); process.stdout.write("\n"); done(v); });
-  });
-}
-
-async function readPdf(file, bytes) {
-  try {
-    return await readPdfLinesNode(bytes);
-  } catch (err) {
-    if (err?.name !== "PasswordException") throw err;
-    const pw = await askHidden(`Senha do PDF ${basename(file)} (não é gravada): `);
-    if (pw === null) throw new Error("PDF com senha: rode no terminal para digitar a senha.", { cause: err });
-    return await readPdfLinesNode(bytes, pw);
-  }
-}
-
 const CATEGORIES = DEFAULT_CATEGORIES.map((c, k) => ({ id: `cat-${k + 1}`, name: c.name, type: c.type }));
 // Mesmos modelos da API: OPENROUTER_MODEL / OPENROUTER_FALLBACK_MODEL do ambiente, se houver; senão os padrões.
 const MODELS = {
@@ -101,32 +76,10 @@ const requestBody = (system, data) =>
 
 async function previewFile(file, opts) {
   const name = basename(file);
-  const ext = extname(file).toLowerCase();
-  const bytes = new Uint8Array(readFileSync(file));
-  const summary = [`arquivo: ${name}`];
-  let rows = [];
-  let skipped = 0;
-  let candidates = [];
-  let period;
-
-  if (ext === ".ofx") {
-    ({ rows, skipped } = parseOfx(decodeStatementBytes(bytes)));
-    period = findPeriod(name);
-    summary.push("formato: OFX");
-  } else if (ext === ".pdf") {
-    const lines = await readPdf(file, bytes);
-    period = findPeriod(`${name}\n${lines.join("\n")}`);
-    summary.push("formato: PDF");
-    if (!period) summary.push("período: não detectado (o app pediria mês/ano; nada iria para a IA de extração)");
-    else ({ rows, skipped, candidates } = parsePdfLines(lines, period));
-  } else {
-    const table = readCsvTable(decodeStatementBytes(bytes));
-    const mapping = detectCsvMapping(table);
-    period = findPeriod(`${name}\n${table.preamble.join("\n")}`);
-    summary.push("formato: CSV/TXT");
-    if (!mapping) summary.push("colunas: não detectadas (o app pediria o mapeamento)");
-    else ({ rows, skipped } = csvToRows(table, mapping));
-  }
+  const { format, rows, skipped, candidates, period, mapping } = await readStatement(file);
+  const summary = [`arquivo: ${name}`, `formato: ${format}`];
+  if (format === "PDF" && !period) summary.push("período: não detectado (o app pediria mês/ano; nada iria para a IA de extração)");
+  if (mapping === null) summary.push("colunas: não detectadas (o app pediria o mapeamento)");
   if (period) summary.push(`período: ${period.from} a ${period.to}`);
 
   const wanted = opts.tipo === "saidas" ? "expense" : opts.tipo === "entradas" ? "income" : null;
