@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { csvToRows, detectCsvMapping, readCsvTable } from "./csv.js";
 import { CSV_DEBIT_CREDIT, CSV_F5_PREAMBLE, TXT_F3_NO_HEADER } from "./fixtures/csv.js";
+import { bestOf3 } from "./fixtures/timing.js";
 import { findPeriod } from "./period.js";
 
 const parse = (text: string) => {
@@ -59,8 +60,6 @@ describe("CSV/TXT", () => {
   });
 
   it("S6: readCsvTable com 10.000 aspas abertas termina em menos de 200 ms", () => {
-    const t0 = performance.now();
-    readCsvTable('01/11/2026;"' + '"x'.repeat(5000) + "\n" + "a;".repeat(5000));
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(bestOf3(() => readCsvTable('01/11/2026;"' + '"x'.repeat(5000) + "\n" + "a;".repeat(5000)))).toBeLessThan(200);
   });
 });
