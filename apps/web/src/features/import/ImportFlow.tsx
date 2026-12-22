@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_IMPORT_ROWS, type CsvMapping, type CsvTable, type ImportSuggestResponse, type ParsedRow } from "@cash/shared";
+import { MAX_IMPORT_ROWS, type CsvMapping, type CsvTable } from "@cash/shared";
 import { LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,10 @@ import { cn } from "@/lib/utils";
 import { ColumnMappingStep } from "./ColumnMappingStep";
 import { ImportWarningDialog } from "./ImportWarningDialog";
 import {
-  applyTypeFilter, MESSAGES, processFile, redactCandidates, type ImportFormat, type Period, type StatedTotals, type TypeFilter,
+  applyTypeFilter, MESSAGES, processFile, redactCandidates, type Period, type ProcessedImport, type TypeFilter,
 } from "./process-file";
 import { usePdfExtract, useSuggestImport } from "./queries";
+import { ReviewStep } from "./ReviewStep";
 
 const FILTERS: { value: TypeFilter; label: string }[] = [
   { value: "all", label: "Saídas e entradas" },
@@ -21,17 +22,6 @@ const FILTERS: { value: TypeFilter; label: string }[] = [
 ];
 const RATE_LIMITED = "Você atingiu o limite de importações por hora. Tente de novo mais tarde.";
 const GENERIC = "Não foi possível processar o extrato. Tente novamente.";
-
-/** Resultado pronto para a revisão (Tarefa 11). Vive só em memória (S7). */
-export interface ProcessedImport {
-  fileName: string;
-  format: ImportFormat;
-  typeFilter: TypeFilter;
-  rows: ParsedRow[];
-  suggestion: ImportSuggestResponse;
-  skipped: number;
-  statedTotals: StatedTotals;
-}
 
 type Step =
   | { kind: "idle" }
@@ -47,7 +37,7 @@ const monthPeriod = (month: string): Period => {
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 };
 
-export function ImportFlow({ renderReview }: { renderReview?: (result: ProcessedImport, reset: () => void) => React.ReactNode }) {
+export function ImportFlow() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -82,10 +72,12 @@ export function ImportFlow({ renderReview }: { renderReview?: (result: Processed
       if (read.kind === "needs-period") return setStep({ kind: "period" });
 
       let rows = read.rows;
+      let skipped = read.skipped;
       const lines = redactCandidates(read.candidates);
       if (lines.length && read.period) {
         const extra = await pdfExtract.mutateAsync({ lines, periodFrom: read.period.from, periodTo: read.period.to });
         rows = [...rows, ...extra.rows];
+        skipped += lines.length - extra.rows.length; // o que nem a IA leu aparece como ignorado, não some
       }
       rows = applyTypeFilter(rows, filter);
       if (!rows.length) {
@@ -95,7 +87,7 @@ export function ImportFlow({ renderReview }: { renderReview?: (result: Processed
       const suggestion = await suggest.mutateAsync(rows);
       setStep({
         kind: "done",
-        result: { fileName: file.name, format: read.format, typeFilter: filter, rows, suggestion, skipped: read.skipped, statedTotals: read.statedTotals },
+        result: { fileName: file.name, format: read.format, typeFilter: filter, rows, suggestion, skipped, statedTotals: read.statedTotals },
       });
     } catch (err) {
       fail(err instanceof ApiError ? (err.status === 429 ? RATE_LIMITED : err.message) : GENERIC);
@@ -107,12 +99,7 @@ export function ImportFlow({ renderReview }: { renderReview?: (result: Processed
     setStep({ kind: "idle" });
   }
 
-  if (step.kind === "done") {
-    const reset = () => chooseFile(null);
-    return renderReview ? renderReview(step.result, reset) : (
-      <p className="text-sm">{`${step.result.rows.length} linhas prontas para revisão.`}</p>
-    );
-  }
+  if (step.kind === "done") return <ReviewStep result={step.result} onReset={() => chooseFile(null)} />;
 
   const busy = step.kind === "processing";
   const isPdf = file?.name.toLowerCase().endsWith(".pdf") ?? false;

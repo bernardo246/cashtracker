@@ -1,6 +1,6 @@
 import {
   csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, MAX_IMPORT_ROWS, parseOfx, parsePdfLines, readCsvTable,
-  redactPersonalData, sanitizeText, type CsvMapping, type CsvTable, type ParsedRow,
+  redactPersonalData, sanitizeText, type CsvMapping, type CsvTable, type ImportSuggestResponse, type ParsedRow,
 } from "@cash/shared";
 import { PdfPasswordError, PdfTooLargeError, readPdfText } from "./read-pdf";
 
@@ -17,6 +17,17 @@ export type ProcessResult =
   | { kind: "needs-password"; incorrect: boolean }
   | { kind: "needs-period" }
   | { kind: "error"; message: string };
+
+/** Resultado pronto para a revisão. Vive só em memória (S7). */
+export interface ProcessedImport {
+  fileName: string;
+  format: ImportFormat;
+  typeFilter: TypeFilter;
+  rows: ParsedRow[];
+  suggestion: ImportSuggestResponse;
+  skipped: number;
+  statedTotals: StatedTotals;
+}
 
 export const MESSAGES = {
   tooBig: "Arquivo maior que 5 MB.",

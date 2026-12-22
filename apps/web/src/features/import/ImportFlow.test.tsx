@@ -10,6 +10,7 @@ import { ImportFlow } from "./ImportFlow";
 import { readPdfText } from "./read-pdf";
 
 vi.mock("@/lib/session", () => ({ useSession: () => sessionValue() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./read-pdf", async (orig) => ({ ...(await orig<typeof import("./read-pdf")>()), readPdfText: vi.fn() }));
 
 const stmt = (i: number, amount: string, memo: string) =>
@@ -30,6 +31,7 @@ beforeEach(() => {
         aiFailed: false,
       });
     }
+    if (path.startsWith("/categories")) return Promise.resolve([]);
     if (path === "/imports/pdf-extract") return Promise.resolve({ rows: [] });
     return Promise.resolve({});
   });
@@ -87,12 +89,12 @@ describe("ImportFlow", () => {
     expect(processar()).toBeEnabled();
   });
 
-  it("processa e manda as linhas ao suggest; mostra quantas ficaram prontas", async () => {
+  it("processa e manda as linhas ao suggest; abre a revisão", async () => {
     wrap(<ImportFlow />);
     await choose(ofxFile());
     await okWarning();
     await userEvent.click(processar());
-    expect(await screen.findByText(/3 linhas prontas para revisão/)).toBeInTheDocument();
+    expect(await screen.findByText(/^3 linhas · /)).toBeInTheDocument();
     expect(suggestBody()?.json.rows).toHaveLength(3);
   });
 
@@ -153,7 +155,7 @@ describe("ImportFlow", () => {
     await userEvent.selectOptions(within(step).getByLabelText("Descrição"), "1");
     await userEvent.selectOptions(within(step).getByLabelText("Valor"), "2");
     await userEvent.click(within(step).getByRole("button", { name: "Usar estas colunas" }));
-    expect(await screen.findByText(/Não encontramos movimentações|linhas prontas/)).toBeInTheDocument();
+    expect(await screen.findByText(/Não encontramos movimentações/)).toBeInTheDocument();
   });
 
   it("candidatas de PDF chegam ao pdf-extract sem CPF", async () => {
@@ -168,6 +170,8 @@ describe("ImportFlow", () => {
     await waitFor(() => expect(sessionMock.request).toHaveBeenCalledWith("/imports/pdf-extract", expect.anything()));
     const body = sessionMock.request.mock.calls.find(([p]) => p === "/imports/pdf-extract")![1] as { json: { lines: string[] } };
     expect(body.json.lines).toEqual(["PIX FULANO [removido] 15,00"]);
+    // a IA não devolveu essa linha: ela aparece como ignorada, não some em silêncio
+    expect(await screen.findByText("1 linha ignorada")).toBeInTheDocument();
   });
 
   it("S7: o fluxo não grava nada em localStorage nem sessionStorage", async () => {
@@ -176,7 +180,7 @@ describe("ImportFlow", () => {
     await choose(ofxFile());
     await okWarning();
     await userEvent.click(processar());
-    await screen.findByText(/linhas prontas para revisão/);
+    await screen.findByText(/^3 linhas · /);
     expect(setItem).not.toHaveBeenCalled();
   });
 });

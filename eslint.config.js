@@ -28,5 +28,9 @@ export default tseslint.config(
     files: ["apps/web/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      // S5: extrato é texto de terceiros; só o escaping do React
+      "no-restricted-syntax": ["error", { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: "Proibido dangerouslySetInnerHTML (XSS)." }],
+    },
   },
 );
