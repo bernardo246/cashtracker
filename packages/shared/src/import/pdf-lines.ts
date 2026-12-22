@@ -52,6 +52,8 @@ type Item =
   | { kind: "candidate"; line: string };
 
 const isTableHeader = (norm: string) => /\bDATA\b/.test(norm) && /\b(VALOR|SALDO)\b/.test(norm);
+/** Dados da conta ("Nome: …", "Agência: …", "Período: …"): nunca são pedaço de descrição, nem vão para a IA. */
+const isAccountInfo = (norm: string) => /^(PERIODO|NOME|CLIENTE|TITULAR|AGENCIA|AG|CONTA|CPF|CNPJ)\s*:/.test(norm);
 const isPageMarker = (line: string) => /^\d+\s*\/\s*\d+$/.test(line);
 /** Tem texto de verdade além dos valores (≥ 3 letras fora de "R$")? */
 const hasWords = (line: string) => (line.replace(AMOUNT_TOKEN, " ").replace(/R\$/g, " ").match(/\p{L}/gu) ?? []).length >= 3;
@@ -95,7 +97,7 @@ export function parsePdfLines(lines: string[], period: { from: string; to: strin
       items.push({ kind: "sep" });
       continue;
     }
-    if (isPageMarker(line) || (!amounts.length && isTableHeader(norm))) {
+    if (isPageMarker(line) || (!amounts.length && (isTableHeader(norm) || isAccountInfo(norm)))) {
       items.push({ kind: "sep" });
       continue;
     }

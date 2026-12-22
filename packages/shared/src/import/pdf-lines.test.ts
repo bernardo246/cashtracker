@@ -122,3 +122,11 @@ describe("parsePdfLines: layouts reais (sintéticos com a forma mascarada)", () 
       .toEqual(["01/12/2026 R$ 10,00 R$ 20,00"]);
   });
 });
+
+it("dados do cabeçalho logo acima do primeiro movimento não entram na descrição dele", () => {
+  for (const header of ["Período: 01/12/2026 a 07/12/2026", "Nome: Fulana Exemplo", "Agência: 0001 | Conta: 12345-6", "CPF: 123.456.789-09"]) {
+    expect(parsePdfLines([header, "03/12/2026 PADARIA -10,00"], DEZ).rows[0]!.description, header).toBe("PADARIA");
+  }
+  // pedaço legítimo de descrição que só começa com uma dessas palavras continua valendo
+  expect(parsePdfLines(["CONTA DE LUZ", "03/12/2026 PAGAMENTO -10,00"], DEZ).rows[0]!.description).toBe("CONTA DE LUZ PAGAMENTO");
+});
