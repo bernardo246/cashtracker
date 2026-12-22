@@ -29,7 +29,7 @@ export function reconstructLines(items: PdfTextItem[]): string[] {
 }
 
 const MONTHS = ["JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
-const NUMERIC_DATE = /^(\d{2}\/\d{2}(?:\/\d{4})?)(?![\d/])\s*/;
+const NUMERIC_DATE = /^(\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?)(?![\d/])\s*/;
 // "8 de dezembro de 2026", "Segunda, 8 de dezembro" (ano opcional; dia da semana opcional)
 const LONG_DATE = /^(?:[A-Z-]+, )?(\d{1,2}) DE ([A-Z]+)(?: DE (\d{4}))?\b\s*/;
 
@@ -53,7 +53,8 @@ type Item =
 
 const isTableHeader = (norm: string) => /\bDATA\b/.test(norm) && /\b(VALOR|SALDO)\b/.test(norm);
 /** Dados da conta ("Nome: …", "Agência: …", "Período: …"): nunca são pedaço de descrição, nem vão para a IA. */
-const isAccountInfo = (norm: string) => /^(PERIODO|NOME|CLIENTE|TITULAR|AGENCIA|AG|CONTA|CPF|CNPJ)\s*:/.test(norm);
+const isAccountInfo = (norm: string) =>
+  /^(PERIODO|NOME|CLIENTE|TITULAR|AGENCIA|AG|CONTA|CPF|CNPJ)\s*:/.test(norm) || /\bCONTA[ -](CORRENTE|POUPANCA)\b.*\d{3}/.test(norm);
 const isPageMarker = (line: string) => /^\d+\s*\/\s*\d+$/.test(line);
 /** Tem texto de verdade além dos valores (≥ 3 letras fora de "R$")? */
 const hasWords = (line: string) => (line.replace(AMOUNT_TOKEN, " ").replace(/R\$/g, " ").match(/\p{L}/gu) ?? []).length >= 3;

@@ -72,12 +72,13 @@ export function ImportFlow() {
       if (read.kind === "needs-period") return setStep({ kind: "period" });
 
       let rows = read.rows;
-      let skipped = read.skipped;
+      // o que nem a IA ler aparece como ignorado, não some
+      let skipped = read.skipped + read.candidates.length;
       const lines = redactCandidates(read.candidates);
       if (lines.length && read.period) {
         const extra = await pdfExtract.mutateAsync({ lines, periodFrom: read.period.from, periodTo: read.period.to });
         rows = [...rows, ...extra.rows];
-        skipped += lines.length - extra.rows.length; // o que nem a IA leu aparece como ignorado, não some
+        skipped -= extra.rows.length;
       }
       rows = applyTypeFilter(rows, filter);
       if (!rows.length) {
@@ -112,6 +113,7 @@ export function ImportFlow() {
           <input
             id={inputId}
             type="file"
+            disabled={busy}
             accept=".ofx,.csv,.txt,.pdf"
             onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
             className="text-sm file:mr-3 file:h-11 file:rounded-md file:border file:border-border file:bg-surface-elevated file:px-4 file:text-text-primary"
@@ -137,7 +139,7 @@ export function ImportFlow() {
                   filter === f.value ? "border-primary bg-primary/10" : "border-border",
                 )}
               >
-                <input type="radio" name="type-filter" value={f.value} checked={filter === f.value} onChange={() => setFilter(f.value)} />
+                <input type="radio" name="type-filter" value={f.value} checked={filter === f.value} disabled={busy} onChange={() => setFilter(f.value)} />
                 {f.label}
               </label>
             ))}

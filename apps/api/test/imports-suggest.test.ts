@@ -194,6 +194,19 @@ describe("POST /imports/suggest", () => {
 });
 
 describe("rotas de importação", () => {
+  it("conta criada pela API antiga (sem Outros marcada) não quebra: a marca é recuperada", async () => {
+    await setup();
+    const { accessToken, user } = await registerUser(app);
+    const { sql } = ctx.deps;
+    await sql`UPDATE app.categories SET is_fallback = false WHERE user_id = ${user.id}`;
+    await sql`DELETE FROM app.categories WHERE user_id = ${user.id} AND type = 'income' AND name = 'Outros'`;
+    const res = await suggest(accessToken, [row("XYZ"), row("ABC", { type: "income" })]);
+    expect(res.statusCode).toBe(200);
+    const cats = await categories(accessToken);
+    expect(cats.filter((c) => c.isFallback).map((c) => [c.name, c.type]).sort()).toEqual([["Outros", "expense"], ["Outros", "income"]]);
+    expect(res.json<ImportSuggestResponse>().rows.map((r) => r.categoryId)).toEqual([byName(cats, "Outros").id, byName(cats, "Outros", "income").id]);
+  });
+
   const ROUTES: { method: "POST" | "GET" | "DELETE"; url: string }[] = [
     { method: "POST", url: "/imports/suggest" }, { method: "POST", url: "/imports/pdf-extract" }, { method: "POST", url: "/imports" }, { method: "GET", url: "/imports" },
     { method: "DELETE", url: "/imports/00000000-0000-4000-8000-000000000000" },

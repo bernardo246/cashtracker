@@ -1,10 +1,10 @@
 import { isValidIsoDate } from "../dates.js";
 import type { ParsedRow } from "../schemas/imports.js";
-import { parseStatementAmount } from "./amount.js";
+import { looksLikeMoney, parseCellAmount } from "./amount.js";
 import { isBalanceLine, normalizeText, sanitizeText } from "./text.js";
 
 export interface CsvMapping { date: number; description: number; amount: number | null; debit: number | null; credit: number | null }
-export interface CsvTable { header: string[] | null; rows: string[][]; separator: ";" | "," | "\t"; preamble: string[] }
+export interface CsvTable { header: string[] | null; rows: string[][]; separator: ";" | "," | "\t"; preamble: string[]; malformed: number }
 
 const SEPARATORS = [";", ",", "\t"] as const;
 const DATE = /^(\d{2})\/(\d{2})\/(\d{4}|\d{2})$/;
@@ -54,11 +54,13 @@ export function readCsvTable(text: string): CsvTable {
     if (!best || s > best.s) best = { sep, records, s };
   }
   const { sep, records } = best!;
-  const start = records.findIndex(
-    (r, i) => r.some(isDate) && (i + 1 >= records.length || records[i + 1]!.length === r.length),
-  );
-  if (start < 0) return { header: null, rows: records, separator: sep, preamble: [] };
-  const width = records[start]!.length;
+  const start = records.findIndex((r) => r.some(isDate));
+  if (start < 0) return { header: null, rows: records, separator: sep, preamble: [], malformed: 0 };
+  // largura da tabela = a mais comum entre as linhas com data; as outras com data são malformadas e contam como puladas
+  const widths = new Map<number, number>();
+  const dated = records.slice(start).filter((r) => r.some(isDate));
+  for (const r of dated) widths.set(r.length, (widths.get(r.length) ?? 0) + 1);
+  const width = [...widths].reduce((x, y) => (y[1] > x[1] ? y : x))[0];
   const prev = records[start - 1];
   const header = prev && prev.length === width && !prev.some(isDate) ? prev.map((h) => sanitizeText(h)) : null;
   const preamble = records.slice(0, header ? start - 1 : start).map((r) => r.join(sep));
@@ -70,6 +72,7 @@ export function readCsvTable(text: string): CsvTable {
     rows: rows.map((r) => keep.map((c) => r[c]!)),
     separator: sep,
     preamble,
+    malformed: dated.filter((r) => r.length !== width).length,
   };
 }
 
@@ -77,6 +80,15 @@ const share = (rows: string[][], col: number, ok: (v: string) => boolean, nonEmp
   const vals = rows.map((r) => r[col]!.trim()).filter((v) => !nonEmptyOnly || v !== "");
   return vals.length ? vals.filter(ok).length / vals.length : 0;
 };
+
+const SIGNS = new Map([["D", -1], ["DEB", -1], ["DEBITO", -1], ["C", 1], ["CRED", 1], ["CREDITO", 1]]);
+
+/** Coluna separada que diz se o valor é débito ou crédito. Só vale se a coluna de valor não traz sinal próprio. */
+function signColumn(rows: string[][], amount: number): number | null {
+  if (rows.some((r) => (parseCellAmount(r[amount]!) ?? 0) < 0)) return null;
+  const col = [...Array(rows[0]?.length ?? 0).keys()].find((c) => c !== amount && rows.every((r) => SIGNS.has(normalizeText(r[c]!))));
+  return col ?? null;
+}
 
 /** Descobre as colunas pelo conteúdo; o cabeçalho é só pista. `null` se não der. */
 export function detectCsvMapping(table: CsvTable): CsvMapping | null {
@@ -89,7 +101,7 @@ export function detectCsvMapping(table: CsvTable): CsvMapping | null {
   if (date === undefined) return null;
   const numeric = cols.filter(
     (c) => c !== date && !h(c).includes("SALDO") && rows.some((r) => r[c]!.trim() !== "") &&
-      share(rows, c, (v) => parseStatementAmount(v) !== null, true) >= 0.8,
+      share(rows, c, looksLikeMoney, true) >= 0.8,
   );
   let amount: number | null = null;
   let debit: number | null = null;
@@ -97,17 +109,17 @@ export function detectCsvMapping(table: CsvTable): CsvMapping | null {
   const d = numeric.find((c) => h(c).includes("DEBITO"));
   const k = numeric.find((c) => h(c).includes("CREDITO"));
   if (d !== undefined && k !== undefined) { debit = d; credit = k; }
-  else if (numeric.length === 2 && rows.every((r) => (r[numeric[0]!]!.trim() === "") !== (r[numeric[1]!]!.trim() === ""))) {
+  else if (numeric.length === 2 && rows.every((r) => !parseCellAmount(r[numeric[0]!]!) !== !parseCellAmount(r[numeric[1]!]!))) {
     [debit, credit] = numeric as [number, number];
   } else {
     amount = numeric.find((c) => h(c).includes("VALOR")) ?? numeric[0] ?? null;
   }
   if (amount === null && debit === null) return null;
-  const used = new Set([date, amount, debit, credit]);
+  const used = new Set([date, amount, debit, credit, amount === null ? null : signColumn(rows, amount)]);
   const text = cols.filter((c) => !used.has(c) && !numeric.includes(c) && !h(c).includes("SALDO"));
   if (!text.length) return null;
   const distinct = (c: number) => new Set(rows.map((r) => r[c]!.trim())).size;
-  const description = text.reduce((a, b) => (distinct(b) > distinct(a) ? b : a));
+  const description = text.find((c) => /DESCRI|HISTORICO|LANCAMENTO/.test(h(c))) ?? text.reduce((a, b) => (distinct(b) > distinct(a) ? b : a));
   return { date, description, amount, debit, credit };
 }
 
@@ -120,21 +132,23 @@ function toIso(v: string): string | null {
 }
 
 function pairCents(debit: string, credit: string): number | null {
-  const d = parseStatementAmount(debit);
-  if (d !== null) return -Math.abs(d);
-  const c = parseStatementAmount(credit);
-  return c !== null ? Math.abs(c) : null;
+  const d = parseCellAmount(debit);
+  if (d) return -Math.abs(d);
+  const c = parseCellAmount(credit);
+  return c ? Math.abs(c) : null;
 }
 
 /** Linhas da tabela → ParsedRow; saldos, vazios e inválidos contam em `skipped`. */
 export function csvToRows(table: CsvTable, m: CsvMapping): { rows: ParsedRow[]; skipped: number } {
   const rows: ParsedRow[] = [];
-  let skipped = 0;
+  let skipped = table.malformed;
+  const sign = m.amount === null ? null : signColumn(table.rows, m.amount);
   for (const r of table.rows) {
     const occurredOn = toIso(r[m.date]!);
     const description = sanitizeText(r[m.description] ?? "");
-    const cents = m.amount !== null ? parseStatementAmount(r[m.amount]!) : pairCents(r[m.debit!]!, r[m.credit!]!);
-    if (!occurredOn || !description || isBalanceLine(description) || cents === null) {
+    const raw = m.amount !== null ? parseCellAmount(r[m.amount]!) : pairCents(r[m.debit!]!, r[m.credit!]!);
+    const cents = raw && sign !== null ? raw * SIGNS.get(normalizeText(r[sign]!))! : raw;
+    if (!occurredOn || !description || isBalanceLine(description) || !cents) {
       skipped += 1;
       continue;
     }

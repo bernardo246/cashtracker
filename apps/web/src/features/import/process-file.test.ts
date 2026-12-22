@@ -100,6 +100,10 @@ describe("applyTypeFilter e redactCandidates", () => {
     expect(applyTypeFilter(rows, "expense")).toEqual([{ type: "expense" }]);
     expect(applyTypeFilter(rows, "all")).toHaveLength(2);
   });
+  it("candidatas longas demais ou em excesso ficam de fora, em vez de derrubar a importação com 400", () => {
+    expect(redactCandidates(["x".repeat(301), "LINHA 5,00"])).toEqual(["LINHA 5,00"]);
+    expect(redactCandidates(Array.from({ length: 2001 }, () => "LINHA 5,00"))).toHaveLength(2000);
+  });
   it("candidatas de PDF perdem CPF e linhas de saldo antes de sair do navegador", () => {
     expect(redactCandidates(["03/11 PIX FULANO 123.456.789-09 10,00", "SALDO DO DIA 5,00"])).toEqual(["03/11 PIX FULANO [removido] 10,00"]);
   });

@@ -1,6 +1,7 @@
 // Montagem dos pedidos à IA. Usada pela API (Tarefas 4 e 6) e pela prévia local (import:preview),
 // para que o que a prévia mostra seja exatamente o que a API envia.
 import type { TransactionType } from "../categories.js";
+import { AMOUNT_TOKEN } from "./amount.js";
 import { redactPersonalData } from "./redact.js";
 import { sanitizeText } from "./text.js";
 
@@ -47,13 +48,19 @@ export function buildCategorizePayload(rows: { description: string; type: Transa
   return { data, refToId };
 }
 
-/** Pedido de extração: linhas de PDF sem dados pessoais; as que viram "[removido]" inteiras saem. */
+/** Só o primeiro valor da linha é o do movimento (mesma regra do parsePdfLines); os seguintes são saldo corrente. */
+function keepFirstAmount(line: string): string {
+  let n = 0;
+  return line.replace(AMOUNT_TOKEN, (v) => (n++ === 0 ? v : "[removido]"));
+}
+
+/** Pedido de extração: linhas de PDF sem dados pessoais nem saldo; as de saldo e as que viram "[removido]" saem. */
 export function buildExtractPayload(lines: string[]) {
   let dropped = 0;
   const kept: { i: number; text: string }[] = [];
   for (const line of lines) {
-    const text = redactPersonalData(sanitizeText(line));
-    if (!text || text === "[removido]") {
+    const text = keepFirstAmount(redactPersonalData(sanitizeText(line)));
+    if (/\b(saldo|sdo)\b/i.test(line) || !text || text === "[removido]") {
       dropped += 1;
       continue;
     }

@@ -174,6 +174,17 @@ describe("ImportFlow", () => {
     expect(await screen.findByText("1 linha ignorada")).toBeInTheDocument();
   });
 
+  it("durante o processamento não dá para trocar o arquivo nem o filtro (senão o resultado seria de outro arquivo)", async () => {
+    sessionMock.request.mockImplementation(() => new Promise(() => {}));
+    wrap(<ImportFlow />);
+    await choose(ofxFile());
+    await okWarning();
+    await userEvent.click(processar());
+    await screen.findByRole("status");
+    expect(screen.getByLabelText("Arquivo do extrato")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Só entradas" })).toBeDisabled();
+  });
+
   it("S7: o fluxo não grava nada em localStorage nem sessionStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     wrap(<ImportFlow />);

@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { categories, imports, transactions, users } from "../../db/schema.js";
 import { notFound } from "../../http/errors.js";
+import { FALLBACK_CATEGORY } from "../categories/defaults.js";
 import { getOwnedCategory } from "../categories/categories.service.js";
 import { assertUsable } from "../transactions/transactions.service.js";
 import type { ImportAi } from "./ai.js";
@@ -60,6 +61,21 @@ export function createImportService(db: Db, ai: ImportAi | null, opts: ImportSer
   const clock = opts.clock ?? realClock;
 
   async function activeCategories(userId: string): Promise<ActiveCategory[]> {
+    const load = () => selectActive(userId);
+    const cats = await load();
+    const missing = (["expense", "income"] as const).filter((t) => !cats.some((c) => c.isFallback && c.type === t));
+    if (!missing.length) return cats;
+    // conta criada pela versão anterior da API depois da migration 0002: "Outros" sem a marca (ou apagada)
+    for (const type of missing) {
+      await db.execute(sql`
+        INSERT INTO app.categories (user_id, name, type, icon, color, is_fallback)
+        VALUES (${userId}, ${FALLBACK_CATEGORY.name}, ${type}, ${FALLBACK_CATEGORY.icon}, ${FALLBACK_CATEGORY.color}, true)
+        ON CONFLICT (user_id, type, lower(name)) DO UPDATE SET is_fallback = true, archived_at = NULL`);
+    }
+    return load();
+  }
+
+  async function selectActive(userId: string): Promise<ActiveCategory[]> {
     return db
       .select({ id: categories.id, name: categories.name, type: categories.type, isFallback: categories.isFallback })
       .from(categories)

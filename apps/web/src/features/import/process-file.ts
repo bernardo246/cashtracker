@@ -1,6 +1,6 @@
 import {
-  csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, MAX_IMPORT_ROWS, parseOfx, parsePdfLines, readCsvTable,
-  redactPersonalData, sanitizeText, type CsvMapping, type CsvTable, type ImportSuggestResponse, type ParsedRow,
+  buildExtractPayload, csvToRows, decodeStatementBytes, detectCsvMapping, findPeriod, MAX_IMPORT_ROWS, MAX_PDF_LINE_LENGTH, MAX_PDF_LINES, parseOfx, parsePdfLines, readCsvTable,
+  type CsvMapping, type CsvTable, type ImportSuggestResponse, type ParsedRow,
 } from "@cash/shared";
 import { PdfPasswordError, PdfTooLargeError, readPdfText } from "./read-pdf";
 
@@ -111,7 +111,7 @@ export function applyTypeFilter(rows: ParsedRow[], filter: TypeFilter): ParsedRo
   return filter === "all" ? rows : rows.filter((r) => r.type === filter);
 }
 
-/** Candidatas de PDF perdem os dados pessoais ainda no navegador; linhas que viram "[removido]" saem. */
+/** Candidatas de PDF perdem dados pessoais e saldos ainda no navegador. O que passa dos limites da API fica de fora. */
 export function redactCandidates(lines: string[]): string[] {
-  return lines.map((l) => redactPersonalData(sanitizeText(l))).filter((l) => l && l !== "[removido]");
+  return buildExtractPayload(lines).data.lines.map((l) => l.text).filter((l) => l.length <= MAX_PDF_LINE_LENGTH).slice(0, MAX_PDF_LINES);
 }
