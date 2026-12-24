@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MonthlyChart } from "./MonthlyChart";
-import { shortMonth, toChartData } from "./monthly-data";
+import { toChartData } from "./monthly-data";
 
 vi.mock("next/dynamic", () => ({
   default: () =>
@@ -24,10 +24,6 @@ describe("toChartData", () => {
     const [first, , , , , , , , , , , last] = toChartData(items());
     expect(first).toMatchObject({ month: "2025-11", label: "nov", income: 1000, expense: 400, balance: 600 });
     expect(last).toMatchObject({ month: "2026-10", label: "out", income: 12000 });
-  });
-  it("shortMonth remove o ponto final do Intl", () => {
-    expect(shortMonth("2026-09")).toBe("set");
-    expect(shortMonth("2026-05")).toBe("mai");
   });
 });
 

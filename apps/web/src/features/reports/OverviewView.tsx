@@ -1,5 +1,6 @@
 "use client";
 
+import { currentMonthSaoPaulo } from "@cash/shared";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,7 +59,8 @@ function RecentTransactions() {
 }
 
 export function OverviewView() {
-  const q = useMonthlyReport(12);
+  const month = currentMonthSaoPaulo();
+  const q = useMonthlyReport(month, month);
   const current = q.data?.items.at(-1);
 
   return (

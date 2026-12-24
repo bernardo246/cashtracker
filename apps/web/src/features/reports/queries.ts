@@ -15,10 +15,11 @@ export function useByCategory(type: TransactionType, period: ReportPeriod) {
   });
 }
 
-export function useMonthlyReport(months = 12) {
+/** Totais dos 12 meses que terminam em `until`. O mês atual não vai na URL: é o padrão da API, inclusive da antiga. */
+export function useMonthlyReport(until: string, current: string) {
   const { api } = useSession();
   return useQuery({
-    queryKey: ["reports", "monthly", months],
-    queryFn: () => api.request<MonthlyReport>(`/reports/monthly?months=${months}`),
+    queryKey: ["reports", "monthly", until],
+    queryFn: () => api.request<MonthlyReport>(`/reports/monthly?months=12${until === current ? "" : `&until=${until}`}`),
   });
 }

@@ -1,4 +1,5 @@
 import type { MonthlyReport } from "@cash/shared";
+import { shortMonth } from "@/features/period/period";
 
 export type MonthlyItem = MonthlyReport["items"][number];
 
@@ -8,14 +9,6 @@ export interface ChartDatum {
   income: number;
   expense: number;
   balance: number;
-}
-
-const short = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
-
-/** "2026-10" → "out" (o Intl pode devolver "out." com ponto). */
-export function shortMonth(month: string): string {
-  const [y, m] = month.split("-").map(Number) as [number, number];
-  return short.format(new Date(Date.UTC(y, m - 1, 1))).replace(/\.$/, "");
 }
 
 export function toChartData(items: MonthlyItem[]): ChartDatum[] {
