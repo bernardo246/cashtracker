@@ -10,12 +10,13 @@ function Toaster(props: ToasterProps) {
       theme="dark"
       position="bottom-center"
       offset={{ bottom: "var(--toast-offset)" }}
-      mobileOffset={{ bottom: "var(--toast-offset)" }}
+      // sem left/right o sonner desloca 16px no celular e a pílula sai do centro
+      mobileOffset={{ bottom: "var(--toast-offset)", left: 0, right: 0 }}
       className="toaster group"
       icons={{ success: null }}
       toastOptions={{
         classNames: {
-          toast: "!inset-x-0 !mx-auto !w-fit !max-w-full !rounded-(--radius-pill) !px-5 !py-3 !text-sm !shadow-none",
+          toast: "!inset-x-0 !mx-auto !w-fit !max-w-[calc(100%-2rem)] !rounded-(--radius-pill) !px-5 !py-3 !text-sm !shadow-none",
           title: "!font-semibold",
           error: "!border-border !bg-surface-elevated !text-danger",
         },

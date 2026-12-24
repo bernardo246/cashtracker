@@ -50,21 +50,22 @@ async function seed(page: Page, email: string) {
   expect(res.status(), await res.text()).toBe(201);
 }
 
-test("capturas das telas", async ({ page, browser }, info) => {
-  test.skip(!process.env.VISUAL || info.project.name !== "Desktop Chrome", "defina VISUAL=1 para gerar as capturas");
-  test.setTimeout(120_000);
-  const shot = async (p: Page, name: string) => {
-    await p.waitForLoadState("networkidle");
-    await p.waitForTimeout(450); // fim das transições (300 ms)
-    await p.screenshot({ path: `test-results/visual/${name}.png` });
-  };
+// uma conta e um teste por largura: rodam em paralelo
+for (const { name, ...viewport } of SIZES) {
+  test(`capturas das telas: ${name}`, async ({ page, browser }, info) => {
+    test.skip(!process.env.VISUAL || info.project.name !== "Desktop Chrome", "defina VISUAL=1 para gerar as capturas");
+    test.setTimeout(90_000);
+    const shot = async (p: Page, file: string) => {
+      await p.waitForLoadState("networkidle");
+      await p.waitForTimeout(450); // fim das transições (300 ms)
+      await p.screenshot({ path: `test-results/visual/${file}-${name}.png` });
+    };
 
-  const email = uniqueEmail("visual");
-  await signUp(page, email);
-  await seed(page, email);
-
-  for (const { name, ...viewport } of SIZES) {
     await page.setViewportSize(viewport);
+    const email = uniqueEmail(`visual-${name}`);
+    await signUp(page, email);
+    await seed(page, email);
+
     for (const route of ["visao-geral", "lancamentos", "gastos", "entradas", "ajustes"]) {
       await open(page, `/${route}`);
       await expect(page.getByRole("main")).toBeVisible();
@@ -73,25 +74,31 @@ test("capturas das telas", async ({ page, browser }, info) => {
         const row = page.getByRole("main").getByRole("button", { name: /Mercado/ });
         if (await row.count()) await row.first().click();
       }
-      await shot(page, `${route}-${name}`);
+      await shot(page, route);
     }
+
     await page.getByRole("button", { name: "Novo lançamento" }).click();
-    await shot(page, `novo-${name}`);
+    await page.getByLabel("Valor").fill("42,90");
+    await page.getByRole("radio", { name: "Delivery" }).click();
+    await shot(page, "novo");
+    await page.getByRole("button", { name: /^Salvar saída/ }).click();
+    await expect(page.getByText("Lançamento salvo")).toBeVisible();
+    await shot(page, "aviso");
 
     await open(page, "/lancamentos/importar");
     await page.getByLabel("Arquivo do extrato").setInputFiles(OFX);
     await page.getByRole("button", { name: "OK" }).click();
-    await shot(page, `importar-${name}`);
+    await shot(page, "importar");
     await page.getByRole("button", { name: "Processar" }).click();
     await expect(page.getByText(/^3 linhas · /)).toBeVisible();
-    await shot(page, `revisao-${name}`);
+    await shot(page, "revisao");
 
     const guest = await browser.newContext({ viewport, baseURL: info.project.use.baseURL });
     const login = await guest.newPage();
     for (const route of ["login", "cadastro", "esqueci-senha"]) {
       await open(login, `/${route}`);
-      await shot(login, `${route}-${name}`);
+      await shot(login, route);
     }
     await guest.close();
-  }
-});
+  });
+}

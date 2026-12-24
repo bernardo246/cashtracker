@@ -1,57 +1,57 @@
 "use client";
 
 import type { TransactionType } from "@cash/shared";
-import { cn } from "@/lib/utils";
-import { useAllCategories } from "./queries";
+import { chipClass } from "@/components/chip";
+import { Segmented } from "@/components/segmented";
+import { CategoryIcon } from "./category-icon";
+
+export interface FilterCategory {
+  id: string;
+  name: string;
+  icon: string;
+}
 
 interface TransactionFiltersProps {
   type?: TransactionType;
   categoryId?: string;
+  /** Categorias com lançamento no mês. */
+  categories: FilterCategory[];
   onTypeChange: (type: TransactionType | undefined) => void;
   onCategoryChange: (categoryId: string | undefined) => void;
 }
 
-const TYPES: { value: TransactionType | undefined; label: string }[] = [
-  { value: undefined, label: "Todos" },
+const TYPES = [
+  { value: "all", label: "Todos" },
   { value: "income", label: "Entradas" },
   { value: "expense", label: "Saídas" },
-];
+] as const;
 
-export function TransactionFilters({ type, categoryId, onTypeChange, onCategoryChange }: TransactionFiltersProps) {
-  const categories = useAllCategories();
-  const options = (categories.data ?? []).filter((c) => !type || c.type === type);
+export function TransactionFilters({ type, categoryId, categories, onTypeChange, onCategoryChange }: TransactionFiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="Tipo" className="flex gap-1 rounded-(--radius-pill) border border-border bg-surface p-1">
-        {TYPES.map((t) => (
-          <button
-            key={t.label}
-            type="button"
-            aria-pressed={type === t.value}
-            onClick={() => onTypeChange(t.value)}
-            className={cn(
-              "h-9 rounded-(--radius-pill) px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-              type === t.value ? "bg-primary text-primary-foreground" : "text-text-secondary hover:text-text-primary",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <select
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <Segmented
+        label="Tipo"
+        options={TYPES}
+        value={type ?? "all"}
+        onChange={(v) => onTypeChange(v === "all" ? undefined : v)}
+        className="md:self-start"
+      />
+      {/* no celular as categorias rolam para o lado, até a borda da tela */}
+      <div
+        role="group"
         aria-label="Categoria"
-        value={categoryId ?? ""}
-        onChange={(e) => onCategoryChange(e.target.value || undefined)}
-        className="h-11 rounded-md border border-border bg-surface px-3 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="-mx-(--page-gutter) flex min-w-0 gap-2 overflow-x-auto px-(--page-gutter) py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
       >
-        <option value="">Todas as categorias</option>
-        {options.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-            {c.archived ? " (arquivada)" : ""}
-          </option>
-        ))}
-      </select>
+        {categories.map((c) => {
+          const on = c.id === categoryId;
+          return (
+            <button key={c.id} type="button" aria-pressed={on} onClick={() => onCategoryChange(on ? undefined : c.id)} className={chipClass(on, "max-w-60")}>
+              <CategoryIcon name={c.icon} className="size-4 shrink-0" />
+              <span className="truncate">{c.name}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

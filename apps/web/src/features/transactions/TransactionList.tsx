@@ -1,19 +1,16 @@
 "use client";
 
-import { monthLabel, type TransactionDto, type TransactionType } from "@cash/shared";
+import type { TransactionDto, TransactionType } from "@cash/shared";
 import { useEffect, useMemo, useRef } from "react";
+import { LoadError, RowsSkeleton } from "@/components/list-states";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { useTransactions } from "./queries";
 import { signed, TransactionRow } from "./TransactionRow";
 import { useTransactionSheet } from "./TransactionSheetProvider";
 
 const dayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-function dayLabel(iso: string): string {
-  return dayFmt.format(new Date(`${iso}T00:00:00Z`));
-}
+const weekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" });
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 interface DayGroup {
   day: string;
@@ -37,11 +34,14 @@ function groupByDay(items: TransactionDto[]): DayGroup[] {
 
 interface TransactionListProps {
   month: string;
+  /** Nome do mês para as frases: "outubro". */
+  periodText: string;
   type?: TransactionType;
   categoryId?: string;
+  onClearFilters: () => void;
 }
 
-export function TransactionList({ month, type, categoryId }: TransactionListProps) {
+export function TransactionList({ month, periodText, type, categoryId, onClearFilters }: TransactionListProps) {
   const sheet = useTransactionSheet();
   const q = useTransactions({ month, type, categoryId });
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
@@ -59,57 +59,56 @@ export function TransactionList({ month, type, categoryId }: TransactionListProp
 
   const groups = useMemo(() => groupByDay(q.data?.pages.flatMap((p) => p.items) ?? []), [q.data]);
 
-  if (q.isPending) {
-    return (
-      <div role="status" aria-label="Carregando lançamentos" className="flex flex-col gap-3">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-14 w-full" />
-        ))}
-      </div>
-    );
-  }
+  if (q.isPending) return <RowsSkeleton label="Carregando lançamentos" rows={6} />;
   if (q.isError && !q.data) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 py-8">
-        <p className="text-text-secondary">Não foi possível carregar os lançamentos.</p>
-        <Button variant="secondary" onClick={() => void q.refetch()}>
-          Tentar de novo
-        </Button>
-      </div>
-    );
+    return <LoadError message="Não foi possível carregar os lançamentos." onRetry={() => void q.refetch()} />;
   }
   if (groups.length === 0) {
+    const filtered = type !== undefined || categoryId !== undefined;
     return (
-      <div className="flex flex-col items-start gap-4 py-8">
-        <p className="text-text-secondary">Nenhum lançamento em {monthLabel(month)}.</p>
-        <Button onClick={() => sheet.open()}>Registrar lançamento</Button>
+      <div className="flex flex-col items-start gap-4 py-6">
+        <p className="text-text-secondary">
+          Nenhum lançamento {filtered ? "com esses filtros " : ""}em {periodText}.
+        </p>
+        {filtered ? (
+          <Button variant="secondary" onClick={onClearFilters}>
+            Limpar filtros
+          </Button>
+        ) : (
+          <Button onClick={() => sheet.open()}>Registrar lançamento</Button>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col">
       {groups.map((g, i) => (
-        <section key={g.day}>
-          <h3 className="mb-2 flex items-baseline justify-between text-sm font-medium text-text-secondary">
-            <span className="first-letter:uppercase">{dayLabel(g.day)}</span>
-            <span
-              className={cn(
-                "num",
-                g.totalCents > 0 && "text-success",
-                g.totalCents < 0 && "text-danger",
-              )}
-            >
+        <section
+          key={g.day}
+          className="grid gap-1 border-t border-border pt-4 pb-2 lg:grid-cols-[168px_minmax(0,1fr)] lg:gap-6 lg:py-4"
+        >
+          <div className="flex items-baseline gap-2.5 lg:flex-col lg:gap-0 lg:pt-2.5">
+            <h3 className="flex items-baseline gap-2.5 lg:flex-col lg:gap-0">
+              <span className="sr-only">{dayFmt.format(utc(g.day))}</span>
+              <span aria-hidden="true" className="num text-2xl leading-none font-medium tracking-[-0.04em] lg:text-[32px]">
+                {g.day.slice(8)}
+              </span>
+              <span aria-hidden="true" className="text-sm text-text-secondary">
+                {weekdayFmt.format(utc(g.day))}
+              </span>
+            </h3>
+            <p className="num ml-auto text-sm text-text-secondary lg:ml-0">
               {signed(g.totalCents)}
               {hasNextPage && i === groups.length - 1 && (
                 <>
-                  <span className="ml-1 text-xs font-normal text-text-secondary">(parcial)</span>
+                  <span className="ml-1 font-sans text-xs">(parcial)</span>
                   <span className="sr-only">: faltam lançamentos deste dia na próxima página</span>
                 </>
               )}
-            </span>
-          </h3>
-          <ul className="flex flex-col">
+            </p>
+          </div>
+          <ul className="flex min-w-0 flex-col">
             {g.items.map((t) => (
               <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} detail="category" />
             ))}
@@ -117,15 +116,14 @@ export function TransactionList({ month, type, categoryId }: TransactionListProp
         </section>
       ))}
       {q.isFetchNextPageError && (
-        <div role="alert" className="flex flex-col items-center gap-2 text-center">
-          <p className="text-text-secondary">Não foi possível carregar mais lançamentos.</p>
-          <Button variant="secondary" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-            Tentar de novo
-          </Button>
-        </div>
+        <LoadError
+          message="Não foi possível carregar mais lançamentos."
+          disabled={isFetchingNextPage}
+          onRetry={() => void fetchNextPage()}
+        />
       )}
       {hasNextPage && (
-        <div ref={sentinel} className="flex justify-center">
+        <div ref={sentinel} className="flex justify-center py-4">
           <Button variant="secondary" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
             Carregar mais
           </Button>

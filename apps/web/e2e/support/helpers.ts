@@ -41,6 +41,6 @@ export async function addExpense(page: Page, amount: string, category: string): 
   await page.getByRole("button", { name: "Novo lançamento" }).click();
   await page.getByLabel("Valor").fill(amount);
   await page.getByRole("radio", { name: category }).click();
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: /^Salvar saída/ }).click();
   await expect(page.getByLabel("Valor")).toBeHidden();
 }
