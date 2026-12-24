@@ -98,6 +98,20 @@ describe("TransactionSheet", () => {
     await waitFor(() => expect(call("POST")?.[1]).toMatchObject({ json: { occurredOn } }));
   });
 
+  it("data em mês futuro: o aviso diz quando o lançamento vai aparecer", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T12:00:00Z") });
+    try {
+      wrap(<TransactionSheet open onOpenChange={() => {}} />);
+      await userEvent.type(screen.getByLabelText("Valor"), "100");
+      await userEvent.click(await screen.findByRole("radio", { name: "Mercado" }));
+      fireEvent.change(screen.getByLabelText("Escolher data"), { target: { value: "2027-01-05" } });
+      await userEvent.click(screen.getByRole("button", { name: /^Salvar saída/ }));
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Lançamento salvo. Aparece em janeiro de 2027"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("aberto como entrada já pede as categorias de entrada", async () => {
     wrap(<TransactionSheet open onOpenChange={() => {}} defaultType="income" />);
     expect(screen.getByRole("button", { name: "Entrada" })).toHaveAttribute("aria-pressed", "true");

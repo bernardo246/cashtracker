@@ -1,7 +1,7 @@
 # Redesign do Cash Tracker — Especificação de Design
 
 - **Data:** 2026-12-24
-- **Status:** aprovado em 2026-12-24; próximo passo: plano de implementação
+- **Status:** implementado em 2026-12-24 na branch `redesign`; falta o PR
 - **Branch:** `redesign`, criada a partir da `main` (`c58561e`)
 - **Referência visual:** [Cash Tracker: proposta de redesign](https://claude.ai/artifact/RxU5XzWBa4cvymq7BcrMHC) (versão `1798124896-84f5`)
 - **Spec base do app:** [`2026-10-19-cash-tracker-design.md`](2026-10-19-cash-tracker-design.md)

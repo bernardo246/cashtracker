@@ -49,7 +49,8 @@ export function DateChips({ value, onChange, error }: DateChipsProps) {
             onChange={(e) => e.target.value && onChange(e.target.value)}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "occurredOn-error" : undefined}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            // 16px: abaixo disso o iPhone dá zoom na página ao tocar
+            className="absolute inset-0 size-full cursor-pointer text-base opacity-0"
           />
         </span>
       </div>

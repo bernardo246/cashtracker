@@ -67,7 +67,7 @@ const ReviewItem = memo(function ReviewItem({
             aria-label={`Categoria de ${row.description}`}
             value={row.categoryId}
             onChange={(e) => onChange(row.key, { categoryId: e.target.value })}
-            className="h-11 max-w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="h-11 max-w-full rounded-md border border-border bg-surface px-3 text-base outline-none md:text-sm focus-visible:ring-2 focus-visible:ring-primary"
           >
             {missing ? <option value={row.categoryId}>Categoria indisponível</option> : null}
             {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

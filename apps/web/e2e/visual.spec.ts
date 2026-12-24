@@ -79,6 +79,11 @@ for (const { name, ...viewport } of SIZES) {
       if (route === "ajustes") await shot(page, "ajustes-inteiro", true);
     }
 
+    await open(page, `/gastos?mes=${currentMonthSaoPaulo()}&ano=${currentMonthSaoPaulo().slice(0, 4)}`);
+    await shot(page, "gastos-ano");
+    await open(page, `/visao-geral?mes=${shiftMonth(currentMonthSaoPaulo(), -13)}`); // bloco antigo, sem lançamentos
+    await shot(page, "visao-geral-antiga");
+
     await page.getByRole("button", { name: "Novo lançamento" }).click();
     await page.getByLabel("Valor").fill("42,90");
     await page.getByRole("radio", { name: "Delivery" }).click();

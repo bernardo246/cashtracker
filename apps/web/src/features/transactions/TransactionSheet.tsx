@@ -1,6 +1,6 @@
 "use client";
 
-import { formatBrl, todaySaoPaulo, type CategoryDto, type TransactionDto, type TransactionType } from "@cash/shared";
+import { currentMonthSaoPaulo, formatBrl, monthLabel, todaySaoPaulo, type CategoryDto, type TransactionDto, type TransactionType } from "@cash/shared";
 import { LoaderCircle, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -119,7 +119,9 @@ function TransactionForm({
     try {
       if (transaction) await update.mutateAsync({ id: transaction.id, input });
       else await create.mutateAsync(input);
-      toast.success("Lançamento salvo");
+      // a fita dos meses vai até o mês atual: sem o aviso, um lançamento futuro pareceria ter sumido
+      const month = occurredOn.slice(0, 7);
+      toast.success(month > currentMonthSaoPaulo() ? `Lançamento salvo. Aparece em ${monthLabel(month)}` : "Lançamento salvo");
       onDone();
     } catch (err) {
       fail(err);
