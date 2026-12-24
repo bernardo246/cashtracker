@@ -31,7 +31,7 @@ export function Field({ name, label, error, hint, trailing, className, ...props 
         {trailing}
       </div>
       {hint ? (
-        <p id={hintId} className="text-sm text-text-muted">
+        <p id={hintId} className="text-sm text-text-secondary">
           {hint}
         </p>
       ) : null}

@@ -97,9 +97,9 @@ for (const { name, ...viewport } of SIZES) {
 
     const guest = await browser.newContext({ viewport, baseURL: info.project.use.baseURL });
     const login = await guest.newPage();
-    for (const route of ["login", "cadastro", "esqueci-senha"]) {
+    for (const route of ["login", "cadastro", "esqueci-senha", "redefinir-senha?token=exemplo"]) {
       await open(login, `/${route}`);
-      await shot(login, route);
+      await shot(login, route.split("?")[0]!);
     }
     await guest.close();
   });

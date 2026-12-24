@@ -31,7 +31,7 @@ export function ForgotForm() {
         <Field name="email" label="E-mail" type="email" autoComplete="email" inputMode="email" error={fields.email} />
         <SubmitButton pending={pending} label="Enviar link" pendingLabel="Enviando…" />
       </form>
-      <Link href="/login" className="self-center py-2 text-sm text-primary hover:underline">
+      <Link href="/login" className="inline-flex min-h-11 items-center rounded-md font-medium text-primary outline-none hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary self-center text-sm">
         Voltar para o login
       </Link>
     </div>
