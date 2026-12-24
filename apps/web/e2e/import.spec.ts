@@ -41,3 +41,12 @@ test("importar um OFX, reimportar (duplicados desmarcados) e desfazer", async ({
   await expect(page.getByText("SALARIO EMPRESA EXEMPLO")).toHaveCount(0);
   await expect(november(page)).toHaveCount(0);
 });
+
+test("o + também leva à importação do extrato", async ({ page }) => {
+  await signUp(page, uniqueEmail("mais"));
+  await page.getByRole("button", { name: "Novo lançamento" }).click();
+  await page.getByRole("dialog", { name: "Novo lançamento" }).getByRole("link", { name: "Importar extrato" }).click();
+  await expect(page).toHaveURL(/\/lancamentos\/importar$/);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("Arquivo do extrato")).toBeVisible();
+});

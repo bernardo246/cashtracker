@@ -1,7 +1,8 @@
 "use client";
 
 import { currentMonthSaoPaulo, formatBrl, monthLabel, todaySaoPaulo, type CategoryDto, type TransactionDto, type TransactionType } from "@cash/shared";
-import { LoaderCircle, XIcon } from "lucide-react";
+import { LoaderCircle, Upload, XIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/segmented";
@@ -191,7 +192,14 @@ function TransactionForm({
               <Button type="button" variant="ghost" className="w-full text-danger hover:text-danger" onClick={() => setConfirmingDelete(true)} disabled={pending}>
                 Excluir lançamento
               </Button>
-            ) : null}
+            ) : (
+              <Button asChild variant="ghost" className="w-full">
+                <Link href="/lancamentos/importar" onClick={onDone}>
+                  <Upload aria-hidden="true" />
+                  Importar extrato
+                </Link>
+              </Button>
+            )}
           </div>
         )}
       </div>

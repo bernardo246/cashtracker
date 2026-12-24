@@ -161,6 +161,22 @@ describe("TransactionSheet", () => {
     await waitFor(() => expect(screen.getByLabelText("Valor")).toHaveFocus());
   });
 
+  it("no novo lançamento dá para ir importar o extrato, e o painel fecha", async () => {
+    const onOpenChange = vi.fn();
+    wrap(<TransactionSheet open onOpenChange={onOpenChange} />);
+    const link = screen.getByRole("link", { name: "Importar extrato" });
+    expect(link).toHaveAttribute("href", "/lancamentos/importar");
+    expect(document.querySelector("[data-slot='sheet-footer']")).toContainElement(link);
+    link.addEventListener("click", (e) => e.preventDefault()); // o jsdom não navega
+    await userEvent.click(link);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("na edição não aparece Importar extrato", () => {
+    wrap(<TransactionSheet open onOpenChange={() => {}} transaction={tx} />);
+    expect(screen.queryByRole("link", { name: "Importar extrato" })).not.toBeInTheDocument();
+  });
+
   it("não mostra Excluir na criação", () => {
     wrap(<TransactionSheet open onOpenChange={() => {}} />);
     expect(screen.queryByRole("button", { name: "Excluir lançamento" })).not.toBeInTheDocument();

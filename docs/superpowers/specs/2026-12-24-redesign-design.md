@@ -110,6 +110,7 @@ As cores, fontes e tempos de animação da referência já são os do app (`glob
 - **Data:** Hoje, Ontem e **Outro dia**, que abre o calendário do aparelho **[proposta]**.
 - O botão diz o que vai salvar: "Salvar saída de R$ 45,90".
 - Aberto a partir de Entradas, já vem como entrada **[design]**.
+- **Importar extrato** abaixo do Salvar, só em lançamento novo: leva à importação e fecha o painel **[você]**.
 - **Excluir** continua pedindo confirmação **[proposta]**; a referência exclui direto.
 
 ### 5.5 Ajustes
