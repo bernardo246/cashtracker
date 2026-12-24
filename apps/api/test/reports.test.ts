@@ -107,6 +107,19 @@ describe("relatórios: by-category", () => {
     expect(await byCat(t, "type=expense&month=2026-10")).toEqual({ period: { month: "2026-10" }, totalCents: 0, items: [] });
   });
 
+  it("count traz a quantidade de lançamentos de cada categoria no período", async () => {
+    await setup();
+    const { accessToken: t } = await registerUser(app);
+    const delivery = await cat(t, "Delivery", "expense");
+    const lazer = await cat(t, "Lazer", "expense");
+    await tx(t, delivery.id, "expense", 1000, "2026-10-01");
+    await tx(t, delivery.id, "expense", 1000, "2026-10-02");
+    await tx(t, lazer.id, "expense", 500, "2026-10-03");
+    await tx(t, lazer.id, "expense", 500, "2026-09-03"); // só conta no ano
+    expect((await byCat(t, "type=expense&month=2026-10")).items.map((i) => [i.name, i.count])).toEqual([["Delivery", 2], ["Lazer", 1]]);
+    expect((await byCat(t, "type=expense&year=2026")).items.map((i) => [i.name, i.count])).toEqual([["Delivery", 2], ["Lazer", 2]]);
+  });
+
   it("dados de outro usuário não entram", async () => {
     await setup();
     const a = await registerUser(app);
@@ -156,6 +169,33 @@ describe("relatórios: monthly", () => {
     ]);
     expect((await monthly(t)).items).toHaveLength(12);
     expect((await monthly(t, "?months=1")).items.map((i) => i.month)).toEqual(["2026-02"]);
+  });
+
+  it("until termina a janela em um mês passado", async () => {
+    await setup(new Date("2027-01-15T12:00:00Z"));
+    const { accessToken: t } = await registerUser(app);
+    const delivery = await cat(t, "Delivery", "expense");
+    await tx(t, delivery.id, "expense", 100, "2025-12-31"); // fora da janela
+    await tx(t, delivery.id, "expense", 200, "2026-01-10");
+    await tx(t, delivery.id, "expense", 300, "2026-12-31");
+    await tx(t, delivery.id, "expense", 400, "2027-01-01"); // fora da janela
+    const { items } = await monthly(t, "?until=2026-12");
+    expect(items.map((i) => i.month)).toEqual([
+      "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06",
+      "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12",
+    ]);
+    expect(items.map((i) => i.expenseCents)).toEqual([200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 300]);
+  });
+
+  it("until no mês atual equivale ao padrão; no futuro ou inválido → 400", async () => {
+    await setup(new Date("2027-01-15T12:00:00Z"));
+    const { accessToken: t } = await registerUser(app);
+    expect(await monthly(t, "?until=2027-01")).toEqual(await monthly(t));
+    const future = await call(t, "GET", "/reports/monthly?until=2027-02");
+    expect(future.statusCode).toBe(400);
+    expect(future.json()).toMatchObject({ error: { code: "VALIDATION_ERROR", fields: { until: "Mês no futuro" } } });
+    expect((await call(t, "GET", "/reports/monthly?until=2026-13")).statusCode).toBe(400);
+    expect((await call(t, "GET", "/reports/monthly?until=0000-01")).statusCode).toBe(400);
   });
 
   it("dados de outro usuário não entram", async () => {

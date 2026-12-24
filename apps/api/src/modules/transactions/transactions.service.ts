@@ -65,6 +65,8 @@ function monthRange(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: `${next}-01` };
 }
 
+const yearRange = (year: number) => ({ from: `${year}-01-01`, to: `${year + 1}-01-01` });
+
 export function assertUsable(category: CategoryRow, type: TransactionType): void {
   if (category.archivedAt !== null) throw badRequest("CATEGORY_ARCHIVED", ARCHIVED_MSG);
   if (category.type !== type) throw typeMismatch();
@@ -105,7 +107,7 @@ export function createTransactionService(db: Db, now: () => Date = () => new Dat
   return {
     async list(userId: string, q: TransactionListQuery): Promise<TransactionPage> {
       const cursor = q.cursor ? decodeCursor(q.cursor) : undefined;
-      const range = q.month ? monthRange(q.month) : undefined;
+      const range = q.month ? monthRange(q.month) : q.year ? yearRange(q.year) : undefined;
       const rows = await db
         .select(dtoColumns)
         .from(transactions)

@@ -29,6 +29,13 @@ export function shiftMonth(month: string, delta: number): string {
   return `${String(year).padStart(4, "0")}-${String(mon).padStart(2, "0")}`;
 }
 
+/** Soma dias a uma data ISO válida. */
+export function shiftDay(iso: string, delta: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
 export function monthLabel(month: string): string {
   const m = MONTH_RE.exec(month);
   if (!m) throw new Error(`Mês inválido: ${month}`);

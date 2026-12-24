@@ -304,8 +304,31 @@ describe("lançamentos: listagem", () => {
     }
   });
 
-  it("limit e month inválidos → 400", async () => {
+  it("year filtra de janeiro a dezembro, com categoria e cursor; isola usuários", async () => {
+    const a = await registerUser(app);
+    const b = await registerUser(app);
+    const delivery = await cat(a.accessToken, "Delivery", "expense");
+    const mercado = await cat(a.accessToken, "Mercado", "expense");
+    const jan = await make(a.accessToken, delivery.id, "2026-01-01");
+    const jul = await make(a.accessToken, delivery.id, "2026-07-15");
+    const dez = await make(a.accessToken, delivery.id, "2026-12-31");
+    await make(a.accessToken, delivery.id, "2025-12-31");
+    await make(a.accessToken, delivery.id, "2027-01-01");
+    await make(a.accessToken, mercado.id, "2026-07-15");
+    await make(b.accessToken, (await cat(b.accessToken, "Delivery", "expense")).id, "2026-07-15");
+    const qs = `?year=2026&categoryId=${delivery.id}`;
+    expect((await list(a.accessToken, qs)).items.map((i) => i.id)).toEqual([dez.id, jul.id, jan.id]);
+    const p1 = await list(a.accessToken, `${qs}&limit=2`);
+    const p2 = await list(a.accessToken, `${qs}&limit=2&cursor=${p1.nextCursor}`);
+    expect([...p1.items, ...p2.items].map((i) => i.id)).toEqual([dez.id, jul.id, jan.id]);
+    expect(p2.nextCursor).toBeNull();
+    expect((await list(b.accessToken, "?year=2026")).items).toHaveLength(1);
+  });
+
+  it("limit, month e year inválidos → 400", async () => {
     const { accessToken } = await registerUser(app);
+    expect((await call(accessToken, "GET", "/transactions?year=1999")).statusCode).toBe(400);
+    expect((await call(accessToken, "GET", "/transactions?year=2026&month=2026-10")).statusCode).toBe(400);
     expect((await call(accessToken, "GET", "/transactions?limit=101")).statusCode).toBe(400);
     expect((await call(accessToken, "GET", "/transactions?month=2026-13")).statusCode).toBe(400);
   });

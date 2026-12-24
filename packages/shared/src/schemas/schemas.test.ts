@@ -64,6 +64,13 @@ describe("schemas", () => {
     expect(transactionListQuery.safeParse({ limit: "101" }).success).toBe(false);
     expect(transactionListQuery.safeParse({ month: "2026-13" }).success).toBe(false);
   });
+  it("transactionListQuery aceita year, mas não junto com month", () => {
+    expect(transactionListQuery.parse({ year: "2026" }).year).toBe(2026);
+    expect(transactionListQuery.safeParse({ year: "2026", month: "2026-10" }).success).toBe(false);
+    expect(transactionListQuery.safeParse({ year: "1999" }).success).toBe(false);
+    expect(transactionListQuery.safeParse({ year: "2101" }).success).toBe(false);
+    expect(transactionListQuery.safeParse({ year: "abc" }).success).toBe(false);
+  });
   it("byCategoryQuery exige month xor year", () => {
     expect(byCategoryQuery.safeParse({ type: "expense" }).success).toBe(false);
     expect(byCategoryQuery.safeParse({ type: "expense", month: "2026-10", year: 2026 }).success).toBe(false);
@@ -76,6 +83,13 @@ describe("schemas", () => {
     expect(monthlyQuery.parse({ months: "24" }).months).toBe(24);
     expect(monthlyQuery.safeParse({ months: "25" }).success).toBe(false);
     expect(monthlyQuery.safeParse({ months: "0" }).success).toBe(false);
+  });
+  it("monthlyQuery aceita until a partir de 2000-01", () => {
+    expect(monthlyQuery.parse({ until: "2025-12" })).toEqual({ months: 12, until: "2025-12" });
+    expect(monthlyQuery.safeParse({ until: "2025-13" }).success).toBe(false);
+    // "0000-01" passa no formato, mas o Postgres não tem ano 0: seria erro 500
+    expect(monthlyQuery.safeParse({ until: "0000-01" }).success).toBe(false);
+    expect(monthlyQuery.safeParse({ until: "2000-01" }).success).toBe(true);
   });
 });
 
