@@ -11,6 +11,7 @@ const buttonVariants = cva(
         primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
         secondary: "bg-surface-elevated text-text-primary hover:bg-border",
         ghost: "text-text-secondary hover:bg-surface-elevated hover:text-text-primary",
+        inverse: "bg-text-primary text-background hover:bg-text-primary/90",
         danger: "bg-danger text-primary-foreground hover:bg-danger/90",
       },
       size: {
