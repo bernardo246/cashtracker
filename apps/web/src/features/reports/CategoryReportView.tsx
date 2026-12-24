@@ -3,8 +3,10 @@
 import { currentMonthSaoPaulo, formatBrl, isMonthKey, monthLabel, type TransactionType } from "@cash/shared";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { navHref } from "@/features/period/period";
 import { useTransactionSheet } from "@/features/transactions/TransactionSheetProvider";
 import { CategoryBarChart } from "./CategoryBarChart";
 import { ChartTable } from "./ChartTable";
@@ -51,6 +53,15 @@ export function CategoryReportView({ type }: { type: TransactionType }) {
         <p className="num text-display" style={{ color: copy.color }}>
           {q.data ? formatBrl(q.data.totalCents) : "—"}
         </p>
+        <Segmented
+          label="Relatório"
+          value={type}
+          className="self-start"
+          options={[
+            { value: "expense", label: "Gastos", href: navHref("/gastos", params) },
+            { value: "income", label: "Entradas", href: navHref("/entradas", params) },
+          ]}
+        />
         <MonthPicker value={month} onChange={selectMonth} allowYear yearSelected={year !== undefined} onYearToggle={toggleYear} />
       </header>
 

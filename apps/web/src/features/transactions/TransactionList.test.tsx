@@ -52,11 +52,11 @@ describe("TransactionList", () => {
     expect(within(header).getByText(/−\s*R\$\s*35,90/)).toHaveClass("text-danger");
   });
 
-  it("mostra saída com − e text-danger, entrada com + e text-success", async () => {
+  it("mostra saída com − em cor neutra, entrada com + e text-success", async () => {
     sessionMock.request.mockResolvedValue(page([tx("a", "income", 1000, "2026-10-18", "Salário"), tx("b", "expense", 4590, "2026-10-17")]));
     renderList();
     const out = await screen.findByText(/−\s*R\$\s*45,90/, { selector: "[data-amount]" });
-    expect(out).toHaveClass("text-danger");
+    expect(out).toHaveClass("text-text-primary");
     expect(within(out).getByText("Saída")).toHaveClass("sr-only");
     const inc = screen.getByText(/\+\s*R\$\s*10,00/, { selector: "[data-amount]" });
     expect(inc).toHaveClass("text-success");

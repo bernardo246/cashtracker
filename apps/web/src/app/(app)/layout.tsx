@@ -16,10 +16,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   if (status !== "authenticated") {
     return (
-      <div role="status" aria-label="Carregando" className="flex min-h-dvh flex-col gap-4 p-(--page-gutter)">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-40 w-full" />
-        <Skeleton className="h-40 w-full" />
+      // mesmas margens do AppShell, para o conteúdo não pular quando a sessão chega
+      <div role="status" aria-label="Carregando" className="min-h-dvh md:pl-16 lg:pl-58">
+        <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-(--page-gutter) pt-[calc(1.5rem+env(safe-area-inset-top))] md:pt-10">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-14 w-64" />
+          <Skeleton className="h-40 w-full rounded-lg" />
+          <Skeleton className="h-40 w-full rounded-lg" />
+        </div>
       </div>
     );
   }

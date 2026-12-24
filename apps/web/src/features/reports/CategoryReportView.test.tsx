@@ -59,6 +59,14 @@ describe("CategoryReportView", () => {
     expect(sessionMock.request).toHaveBeenCalledWith("/reports/by-category?type=expense&month=2026-10");
   });
 
+  it("alterna entre Gastos e Entradas mantendo o mês", async () => {
+    sessionMock.request.mockResolvedValue(report());
+    renderView();
+    await screen.findByTestId("chart");
+    expect(screen.getByRole("link", { name: "Gastos" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Entradas" })).toHaveAttribute("href", "/entradas?mes=2026-10");
+  });
+
   it("'Ver como tabela' alterna para uma tabela com valores e percentuais", async () => {
     sessionMock.request.mockResolvedValue(report());
     renderView();

@@ -25,9 +25,11 @@ export interface TransactionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   transaction?: TransactionDto;
+  /** Tipo inicial de um lançamento novo. */
+  defaultType?: TransactionType;
 }
 
-export function TransactionSheet({ open, onOpenChange, transaction }: TransactionSheetProps) {
+export function TransactionSheet({ open, onOpenChange, transaction, defaultType }: TransactionSheetProps) {
   const desktop = useMediaQuery("(min-width: 768px)");
   const title = transaction ? "Editar lançamento" : "Novo lançamento";
   const focusAmount = (e: Event) => {
@@ -42,7 +44,7 @@ export function TransactionSheet({ open, onOpenChange, transaction }: Transactio
         <DialogContent onOpenAutoFocus={focusAmount} className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">Preencha os dados do lançamento</DialogDescription>
-          <TransactionForm transaction={transaction} onDone={onDone} />
+          <TransactionForm transaction={transaction} defaultType={defaultType} onDone={onDone} />
         </DialogContent>
       </Dialog>
     );
@@ -60,7 +62,7 @@ export function TransactionSheet({ open, onOpenChange, transaction }: Transactio
           </DialogClose>
         </header>
         <DialogDescription className="sr-only">Preencha os dados do lançamento</DialogDescription>
-        <TransactionForm transaction={transaction} onDone={onDone} fullscreen />
+        <TransactionForm transaction={transaction} defaultType={defaultType} onDone={onDone} fullscreen />
       </DialogFullscreenContent>
     </Dialog>
   );
@@ -72,14 +74,16 @@ function centsToText(cents: number): string {
 
 function TransactionForm({
   transaction,
+  defaultType = "expense",
   onDone,
   fullscreen = false,
 }: {
   transaction?: TransactionDto;
+  defaultType?: TransactionType;
   onDone: () => void;
   fullscreen?: boolean;
 }) {
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? "expense");
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? defaultType);
   const [categoryId, setCategoryId] = useState<string | null>(transaction?.category.id ?? null);
   const [amount, setAmount] = useState(transaction ? centsToText(transaction.amountCents) : "");
   const [occurredOn, setOccurredOn] = useState(transaction?.occurredOn ?? todaySaoPaulo());

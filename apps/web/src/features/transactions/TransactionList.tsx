@@ -109,9 +109,9 @@ export function TransactionList({ month, type, categoryId }: TransactionListProp
               )}
             </span>
           </h3>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+          <ul className="flex flex-col">
             {g.items.map((t) => (
-              <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} />
+              <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} detail="category" />
             ))}
           </ul>
         </section>

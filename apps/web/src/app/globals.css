@@ -43,7 +43,11 @@
 
   --text-display: clamp(2.5rem, 9vw, 5rem);
   --text-display--line-height: 1;
-  --page-gutter: clamp(1rem, 4vw, 3rem);
+  /* Mudam com a largura da tela (ver :root abaixo) */
+  --page-gutter: 16px;
+  --big-max: 42px;
+  --tabbar-height: 76px;
+  --toast-offset: 32px;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -51,6 +55,25 @@
 
 :root {
   color-scheme: dark;
+  /* celular deitado: o conteúdo desvia do recorte da câmera */
+  --page-gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --toast-offset: calc(var(--tabbar-height) + 20px + env(safe-area-inset-bottom));
+}
+
+@media (width >= 768px) {
+  :root {
+    --page-gutter: 32px;
+    --big-max: 56px;
+    --toast-offset: 32px;
+  }
+}
+
+/* 48px de margem: as setas da fita dos meses ocupam esse espaço */
+@media (width >= 1024px) {
+  :root {
+    --page-gutter: 48px;
+    --big-max: 72px;
+  }
 }
 
 body {

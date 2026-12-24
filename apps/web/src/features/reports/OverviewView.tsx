@@ -48,9 +48,9 @@ function RecentTransactions() {
           <Button onClick={() => sheet.open()}>Registrar lançamento</Button>
         </div>
       ) : (
-        <ul aria-label="Últimos lançamentos" className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul aria-label="Últimos lançamentos" className="flex flex-col">
           {items.map((t) => (
-            <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} />
+            <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} detail="date" />
           ))}
         </ul>
       )}
