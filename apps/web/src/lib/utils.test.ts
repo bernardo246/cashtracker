@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import { cn } from "./utils";
 
 describe("cn", () => {
-  it("mantém text-display (tamanho) junto de uma cor de texto", () => {
-    expect(cn("num text-display", "text-danger")).toBe("num text-display text-danger");
-    expect(cn("text-display", "text-success")).toBe("text-display text-success");
-  });
-  it("ainda deduplica tamanhos e cores", () => {
+  it("a última classe do mesmo grupo vence", () => {
     expect(cn("text-sm", "text-lg")).toBe("text-lg");
     expect(cn("text-success", "text-danger")).toBe("text-danger");
-    expect(cn("text-display", "text-xl")).toBe("text-xl");
+    expect(cn("h-13 px-6", false, "h-auto min-h-13")).toBe("px-6 h-auto min-h-13");
+  });
+  it("tamanho e cor de texto convivem", () => {
+    expect(cn("num text-lg", "text-danger")).toBe("num text-lg text-danger");
   });
 });

@@ -34,12 +34,12 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - Cadastro e login com **e-mail + senha** ou **conta Google** (OAuth 2.0 + PKCE). Mesma conta quando o e-mail coincide.
 - **"Esqueceu a sua senha?"**: link de redefinição por e-mail, uso único, expira em 30 min.
 - Lançamentos de **entrada** e **saída**: valor (R$), categoria, data e descrição opcional. Listar, editar e excluir.
-- **Categorias**: cada usuário começa com um conjunto padrão e pode criar, renomear e arquivar as suas. Categorias são separadas por tipo (entrada/saída).
+- **Categorias**: cada usuário começa com um conjunto padrão e pode criar, editar, arquivar e excluir as suas. Categorias são separadas por tipo (entrada/saída).
 - **Importação de extrato** (OFX, CSV/TXT e PDF em beta): o arquivo é lido no navegador, cada linha chega com uma categoria sugerida (histórico → regras → IA opcional → "Outros"), passa por **revisão obrigatória** com aviso de duplicados e transferências, e a importação inteira pode ser **desfeita** em Ajustes.
 - **Dashboards**
-  - **Gastos por categoria**: gráfico de barras (uma barra por categoria) do mês selecionado, com navegação ‹ › entre meses e atalho "Ano todo".
-  - **Entradas por categoria**: mesmo formato, para as entradas.
-  - **Visão geral**: soma dos ganhos, soma dos gastos e a diferença **por mês**, nos últimos 12 meses.
+  - **Fita dos meses**: os últimos 12 meses em barras, que também escolhem o período da tela. As setas ‹ › voltam 12 meses, e o mês escolhido acompanha a navegação (`?mes=`).
+  - **Visão geral**: saldo do mês, quanto entrou e saiu, as maiores categorias e os últimos lançamentos.
+  - **Gastos** e **Entradas**: total do mês, comparação com o mês anterior, participação de cada categoria (tocar abre os lançamentos dela) e atalho "Ano todo".
 - **PWA instalável** no celular e no computador, sem loja de apps:
   - Android / desktop (Chrome, Edge): botão "Instalar app".
   - iPhone (Safari): dica guiando "Compartilhar → Adicionar à Tela de Início".
@@ -129,6 +129,7 @@ pnpm dev                                  # web em :3000 e API em :4000
 |---|---|
 | `pnpm test` | Testes unitários e de integração (precisa do Postgres do Docker) |
 | `pnpm e2e` | E2E Playwright (iPhone e desktop), web em `:3100`, API em `:4100`, banco `cash_e2e` |
+| `VISUAL=1 pnpm e2e visual` | Capturas das telas com dados de exemplo em 390, 820 e 1440 px, em `apps/web/test-results/visual/` |
 | `pnpm lint` / `pnpm typecheck` | ESLint e TypeScript |
 | `pnpm audit:ci` | `pnpm audit` (deve dar 0 vulnerabilidades) |
 | `pnpm build` | Build de todos os pacotes |
@@ -185,7 +186,7 @@ Confere os leitores: para cada arquivo, mostra só o formato, as colunas detecta
 | Camada | Tecnologia |
 |---|---|
 | Monorepo | pnpm workspaces |
-| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui (Radix), Lucide React, Recharts (apenas no gráfico mensal da visão geral), TanStack Query, Serwist (PWA) |
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui (Radix), Lucide React, TanStack Query, Serwist (PWA) |
 | Fontes | Inter + JetBrains Mono via `@fontsource` (self-hosted) |
 | Backend | Node.js 24, Fastify, TypeScript |
 | Banco / ORM | PostgreSQL (Supabase), Drizzle ORM + driver `postgres`, migrations em SQL puro (sem `drizzle-kit`, que traz dependência vulnerável) |
@@ -222,8 +223,8 @@ As versões exatas estão no [plano de implementação](docs/superpowers/plans/2
 | 17 | **PWA** em vez de app nativo | Instalável sem App Store/Play Store e sem custo | React Native / lojas |
 | 18 | **Somente tema escuro** | Segue o Verdant (dark-first); um tema só reduz estados a testar | Claro + escuro |
 | 19 | **Build do web com `next build --webpack`** | O plugin Serwist (service worker do PWA) exige webpack; o dev usa Turbopack | Build com Turbopack |
-| 20 | **Dashboards por categoria com barras em HTML**; Recharts só no gráfico mensal | Menos JavaScript e acessibilidade mais simples | Recharts em todos |
-| 21 | **CSP com `style-src 'unsafe-inline'`** e `upgrade-insecure-requests` só em HTTPS | Estilos inline do Next/Radix/Recharts; o upgrade quebraria o E2E e o dev em HTTP | CSP com nonce de estilo |
+| 20 | **Gráficos em HTML e CSS** (fita dos meses e faixa de categorias), sem biblioteca | Menos JavaScript e acessibilidade mais simples: cada mês é um botão com os valores no nome | Recharts |
+| 21 | **CSP com `style-src 'unsafe-inline'`** e `upgrade-insecure-requests` só em HTTPS | Estilos inline do Next/Radix/sonner; o upgrade quebraria o E2E e o dev em HTTP | CSP com nonce de estilo |
 | 22 | **`TRUST_PROXY_HOPS=2` em produção** | IP real do cliente atrás do edge da Vercel e do load balancer do Render | Confiar em qualquer `X-Forwarded-For` |
 | 23 | **Extrato lido no navegador; IA só como último recurso** (histórico → regras → IA → "Outros"), recebendo apenas a descrição sem dados pessoais e o tipo | O arquivo nunca sai do aparelho, custo zero, e a cada correção do usuário a IA é menos necessária | Enviar o arquivo ao servidor; mandar o extrato inteiro para a IA |
 | 24 | **Desfazer importação por lote** (`imports` + `transactions.import_id` com `ON DELETE CASCADE`) | Reversível dias depois, sem segurar transação aberta | Transação do banco aberta até o usuário confirmar |
@@ -284,11 +285,11 @@ O visual combina dois documentos da raiz do repositório:
 |---|---|---|
 | Cores, superfícies, semântica | Verdant | Verde `#3ECF8E` = entradas/ações; vermelho `#F87171` = saídas. Sem o acento vermelho editorial como cor de marca |
 | Fontes | Verdant | Inter (interface) + JetBrains Mono (valores, números tabulares) |
-| Tipografia display (`clamp()`), eyebrow em caixa alta | Medical Sports × Locomotive | Telas de login/cadastro/reset e números de destaque dos dashboards |
-| CTA em pílula (`radius 100px`) | Medical Sports | Botão "Novo lançamento" (FAB no mobile) e "Entrar com Google". Demais botões com raio de 8px (Verdant) |
+| Tipografia display | Medical Sports × Locomotive | Telas de login/cadastro/reset e valor grande no topo das telas, que diminui para caber na largura |
+| CTA em pílula (`radius 100px`) | Medical Sports | Ações principais de formulário ("Salvar", "Entrar", "Entrar com Google"). Demais botões com raio de 8px (Verdant) |
 | Motion | Ambos | Easing `cubic-bezier(0.16, 1, 0.3, 1)` + durações 140–300 ms; respeita `prefers-reduced-motion`; sem scrollytelling |
-| Componentes | Verdant | Tailwind, shadcn/ui (Radix), Lucide; Recharts só no gráfico mensal (os dashboards por categoria usam barras em HTML) |
-| Navegação | Adaptação | Sidebar no desktop; **barra inferior** no mobile (Visão geral · Lançamentos · Gastos · Entradas · Ajustes) + FAB "+" |
+| Componentes | Verdant | Tailwind, shadcn/ui (Radix), Lucide; gráficos em HTML e CSS |
+| Navegação | Adaptação | Sidebar no desktop (só ícones no tablet); **barra inferior** no mobile (Visão geral · Lançamentos · **+** · Gastos · Ajustes), com Entradas como aba de Gastos |
 
 ---
 

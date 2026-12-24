@@ -6,7 +6,6 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
 const DialogPortal = DialogPrimitive.Portal;
 
@@ -65,20 +64,6 @@ function DialogPanelContent({ className, children, ...props }: ComponentProps<ty
   );
 }
 
-function DialogHeader({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />;
-}
-
-function DialogFooter({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-      {...props}
-    />
-  );
-}
-
 function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
@@ -101,14 +86,11 @@ function DialogDescription({ className, ...props }: ComponentProps<typeof Dialog
 
 export {
   Dialog,
-  DialogTrigger,
   DialogClose,
   DialogPortal,
   DialogOverlay,
   DialogContent,
   DialogPanelContent,
-  DialogHeader,
-  DialogFooter,
   DialogTitle,
   DialogDescription,
 };

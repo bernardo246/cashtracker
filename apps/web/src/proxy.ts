@@ -9,8 +9,8 @@ export function proxy(request: NextRequest) {
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    // 'unsafe-inline' sem nonce: atributos style (React/Recharts) e <style> injetados
-    // por bibliotecas (sonner, radix, vaul) não carregam nonce; um nonce aqui faria
+    // 'unsafe-inline' sem nonce: atributos style (React) e <style> injetados
+    // por bibliotecas (sonner, radix) não carregam nonce; um nonce aqui faria
     // o navegador ignorar 'unsafe-inline'.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://lh3.googleusercontent.com",

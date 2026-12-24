@@ -41,8 +41,6 @@
   --motion-slow: 300ms;
   --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --text-display: clamp(2.5rem, 9vw, 5rem);
-  --text-display--line-height: 1;
   /* Mudam com a largura da tela (ver :root abaixo) */
   --page-gutter: 16px;
   --big-max: 42px;
