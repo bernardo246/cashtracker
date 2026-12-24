@@ -71,6 +71,12 @@ describe("ReviewStep", () => {
     expect(within(item("A")).getByRole("checkbox")).not.toBeChecked();
   });
 
+  it("o checkbox tem área de toque de 44px e continua com o nome da linha", async () => {
+    await show(result([row("A")], [sug(0)]));
+    const box = screen.getByRole("checkbox", { name: "Importar A" });
+    expect(box.closest("label")).toHaveClass("min-h-11", "min-w-11");
+  });
+
   it("sem transferências não há banner", async () => {
     await show(result([row("A")], [sug(0)]));
     expect(text()).not.toContain("desmarcada");

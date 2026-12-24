@@ -89,6 +89,7 @@ for (const { name, ...viewport } of SIZES) {
 
     await open(page, "/lancamentos/importar");
     await page.getByLabel("Arquivo do extrato").setInputFiles(OFX);
+    await shot(page, "importar-aviso");
     await page.getByRole("button", { name: "OK" }).click();
     await shot(page, "importar");
     await page.getByRole("button", { name: "Processar" }).click();

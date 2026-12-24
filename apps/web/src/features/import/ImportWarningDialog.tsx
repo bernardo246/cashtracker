@@ -21,7 +21,7 @@ export function ImportWarningDialog({ open, onConfirm, onCancel }: { open: boole
             IA pode guardar esse texto.
           </li>
         </ul>
-        <Button onClick={onConfirm} className="self-end">
+        <Button onClick={onConfirm} className="w-full sm:w-auto sm:self-end sm:px-8">
           OK
         </Button>
       </DialogContent>
