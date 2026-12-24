@@ -51,7 +51,7 @@ export function CategoryReportView({ type }: { type: TransactionType }) {
       <header className="flex flex-col gap-2">
         <p className="text-xs font-medium tracking-widest text-text-secondary">{copy.eyebrow}</p>
         <p className="num text-display" style={{ color: copy.color }}>
-          {q.data ? formatBrl(q.data.totalCents) : "—"}
+          {q.data && !q.isPlaceholderData ? formatBrl(q.data.totalCents) : "—"}
         </p>
         <Segmented
           label="Relatório"
@@ -65,7 +65,7 @@ export function CategoryReportView({ type }: { type: TransactionType }) {
         <MonthPicker value={month} onChange={selectMonth} allowYear yearSelected={year !== undefined} onYearToggle={toggleYear} />
       </header>
 
-      {q.isPending ? (
+      {q.isPending || q.isPlaceholderData ? (
         <div role="status" aria-label="Carregando relatório" className="flex flex-col gap-3">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-10 w-full" />

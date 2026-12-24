@@ -7,7 +7,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, PASSWORD, signUp, uniqueEmail } from "./support/helpers";
 
 const OFX = fileURLToPath(new URL("./fixtures/extrato-sintetico.ofx", import.meta.url));
-const SIZES = [{ name: "celular", width: 390, height: 844 }, { name: "computador", width: 1440, height: 960 }];
+const SIZES = [
+  { name: "celular", width: 390, height: 844 },
+  { name: "tablet", width: 820, height: 1180 },
+  { name: "computador", width: 1440, height: 960 },
+];
 
 // [categoria, descrição, dia, centavos]
 const EXPENSES: [string, string, number, number][] = [

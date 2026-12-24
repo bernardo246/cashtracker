@@ -1,7 +1,7 @@
 import type {
   CategoryDto, TransactionCreateInput, TransactionDto, TransactionPage, TransactionType, TransactionUpdateInput,
 } from "@cash/shared";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/session";
 
 export function useCategories(type: TransactionType) {
@@ -46,12 +46,13 @@ export function useTransactions(filters: TransactionFilters) {
   });
 }
 
-/** Últimos lançamentos de todo o histórico (mais novos primeiro). */
-export function useRecentTransactions(limit = 5) {
+/** Últimos lançamentos do mês (mais novos primeiro). */
+export function useRecentTransactions(month: string, limit: number) {
   const { api } = useSession();
   return useQuery({
-    queryKey: ["transactions", "recent", limit],
-    queryFn: () => api.request<TransactionPage>(`/transactions?limit=${limit}`),
+    queryKey: ["transactions", "recent", month, limit],
+    queryFn: () => api.request<TransactionPage>(`/transactions?month=${month}&limit=${limit}`),
+    placeholderData: keepPreviousData,
   });
 }
 
