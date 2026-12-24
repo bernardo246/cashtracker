@@ -17,11 +17,12 @@ const tx = (id: string, type: "income" | "expense", amountCents: number, occurre
 
 const page = (items: TransactionDto[], nextCursor: string | null = null): TransactionPage => ({ items, nextCursor });
 
+const onClearFilters = vi.fn();
 function renderList(props: { type?: "income" | "expense"; categoryId?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <TransactionList month="2026-10" {...props} />
+      <TransactionList month="2026-10" periodText="outubro" onClearFilters={onClearFilters} {...props} />
     </QueryClientProvider>,
   );
 }
@@ -49,14 +50,15 @@ describe("TransactionList", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
     const group = header.closest("section") as HTMLElement;
     expect(within(group).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(header).getByText(/−\s*R\$\s*35,90/)).toHaveClass("text-danger");
+    expect(within(group).getByText(/^−R\$\s35,90$/)).toBeInTheDocument();
+    expect(within(header).getByText("18")).toBeInTheDocument();
   });
 
-  it("mostra saída com − e text-danger, entrada com + e text-success", async () => {
+  it("mostra saída com − em cor neutra, entrada com + e text-success", async () => {
     sessionMock.request.mockResolvedValue(page([tx("a", "income", 1000, "2026-10-18", "Salário"), tx("b", "expense", 4590, "2026-10-17")]));
     renderList();
     const out = await screen.findByText(/−\s*R\$\s*45,90/, { selector: "[data-amount]" });
-    expect(out).toHaveClass("text-danger");
+    expect(out).toHaveClass("text-text-primary");
     expect(within(out).getByText("Saída")).toHaveClass("sr-only");
     const inc = screen.getByText(/\+\s*R\$\s*10,00/, { selector: "[data-amount]" });
     expect(inc).toHaveClass("text-success");
@@ -65,9 +67,17 @@ describe("TransactionList", () => {
   it("estado vazio com texto exato e CTA", async () => {
     sessionMock.request.mockResolvedValue(page([]));
     renderList();
-    expect(await screen.findByText("Nenhum lançamento em outubro de 2026.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum lançamento em outubro.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Registrar lançamento" }));
     expect(open).toHaveBeenCalledWith();
+  });
+
+  it("vazio por causa dos filtros oferece limpá-los", async () => {
+    sessionMock.request.mockResolvedValue(page([]));
+    renderList({ type: "expense" });
+    expect(await screen.findByText("Nenhum lançamento com esses filtros em outubro.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(onClearFilters).toHaveBeenCalled();
   });
 
   it("erro com Tentar de novo", async () => {
@@ -118,8 +128,8 @@ describe("TransactionList", () => {
       .mockResolvedValueOnce(page([tx("c", "expense", 300, "2026-10-02")]));
     renderList();
     const headers = await screen.findAllByRole("heading", { level: 3 });
-    expect(within(headers[0]!).queryByText(/parcial/)).not.toBeInTheDocument();
-    expect(within(headers[1]!).getByText(/parcial/)).toBeInTheDocument();
+    expect(within(headers[0]!.closest("section")!).queryByText(/parcial/)).not.toBeInTheDocument();
+    expect(within(headers[1]!.closest("section")!).getByText(/parcial/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Carregar mais" }));
     expect(await screen.findByText(/−\s*R\$\s*5,00/)).toBeInTheDocument();
     expect(screen.queryByText(/parcial/)).not.toBeInTheDocument();

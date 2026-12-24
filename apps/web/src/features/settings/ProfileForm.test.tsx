@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nav, resetMocks, sessionMock, sessionValue } from "@/features/auth/test-utils";
 import { ProfileForm } from "./ProfileForm";
 
-const user: UserDto = { id: "u1", name: "Ana", email: "ana@a.com", avatarUrl: null, hasPassword: true, hasGoogle: true };
+let user: UserDto = { id: "u1", name: "Ana", email: "ana@a.com", avatarUrl: null, hasPassword: true, hasGoogle: true };
 const logout = vi.fn();
 const updateUser = vi.fn();
 
@@ -20,6 +20,7 @@ beforeEach(() => {
   resetMocks();
   logout.mockReset().mockResolvedValue(undefined);
   updateUser.mockReset();
+  user = { ...user, name: "Ana", hasPassword: true, hasGoogle: true };
 });
 
 function renderForm() {
@@ -31,7 +32,22 @@ describe("ProfileForm", () => {
   it("mostra e-mail e métodos de login", () => {
     renderForm();
     expect(screen.getByText("ana@a.com")).toBeInTheDocument();
-    expect(screen.getByText("Google · Senha")).toBeInTheDocument();
+    expect(screen.getByText("Você entra com Google e com senha.")).toBeInTheDocument();
+  });
+
+  it.each([[true, false, "Você entra com Google."], [false, true, "Você entra com senha."]])(
+    "com um método só (Google %s, senha %s)",
+    (hasGoogle, hasPassword, text) => {
+      user = { ...user, hasGoogle, hasPassword };
+      renderForm();
+      expect(screen.getByText(text)).toBeInTheDocument();
+    },
+  );
+
+  it.each([["érica", "É"], ["", "A"]])("a inicial de %j é %s (sem nome, a do e-mail)", (name, initial) => {
+    user = { ...user, name };
+    renderForm();
+    expect(screen.getByTestId("avatar")).toHaveTextContent(initial);
   });
 
   it("salva o nome com PATCH /me", async () => {

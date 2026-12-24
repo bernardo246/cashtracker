@@ -18,14 +18,14 @@ export function ImportHistory() {
   const imports = useImports();
   const [undoing, setUndoing] = useState<ImportDto | null>(null);
 
-  if (imports.isPending) return <Skeleton className="h-14 w-full" />;
+  if (imports.isPending) return <Skeleton className="h-15 w-full rounded-lg" />;
   if (imports.isError) return <FormAlert>Não foi possível carregar as importações.</FormAlert>;
   if (!imports.data.length) return <p className="text-sm text-text-secondary">Nenhuma importação ainda.</p>;
   return (
     <>
-      <ul className="divide-y divide-border">
+      <ul className="flex flex-col">
         {imports.data.map((i) => (
-          <li key={i.id} className="flex items-center gap-3 py-2">
+          <li key={i.id} className="flex min-h-15 items-center gap-3 py-2">
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium">{i.fileName}</span>
               <span className="text-sm text-text-secondary">{`${DATE.format(new Date(i.createdAt))} · ${launches(i.remaining)}`}</span>

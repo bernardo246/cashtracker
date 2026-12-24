@@ -37,7 +37,7 @@ export function ResetForm() {
     <div className="flex flex-col gap-6">
       {alert ? <FormAlert>{alert}</FormAlert> : null}
       {linkInvalid ? (
-        <Link href="/esqueci-senha" className="self-start py-2 text-sm font-medium text-primary hover:underline">
+        <Link href="/esqueci-senha" className="inline-flex min-h-11 items-center rounded-md font-medium text-primary outline-none hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary self-start text-sm">
           Pedir um novo
         </Link>
       ) : null}

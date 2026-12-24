@@ -1,7 +1,7 @@
 import type {
   CategoryDto, TransactionCreateInput, TransactionDto, TransactionPage, TransactionType, TransactionUpdateInput,
 } from "@cash/shared";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/session";
 
 export function useCategories(type: TransactionType) {
@@ -13,16 +13,19 @@ export function useCategories(type: TransactionType) {
 }
 
 /** Todas as categorias (inclusive arquivadas) para filtrar lançamentos antigos. */
-export function useAllCategories() {
+export function useAllCategories({ enabled = true }: { enabled?: boolean } = {}) {
   const { api } = useSession();
   return useQuery({
     queryKey: ["categories", { all: true }],
     queryFn: () => api.request<CategoryDto[]>("/categories?includeArchived=true"),
+    enabled,
   });
 }
 
 export interface TransactionFilters {
-  month: string;
+  /** Um mês ou um ano inteiro (nunca os dois). */
+  month?: string;
+  year?: number;
   type?: TransactionType;
   categoryId?: string;
 }
@@ -35,7 +38,9 @@ export function useTransactions(filters: TransactionFilters) {
     queryKey: ["transactions", filters],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
-      const qs = new URLSearchParams({ month: filters.month });
+      const qs = new URLSearchParams();
+      if (filters.month) qs.set("month", filters.month);
+      if (filters.year) qs.set("year", String(filters.year));
       if (filters.type) qs.set("type", filters.type);
       if (filters.categoryId) qs.set("categoryId", filters.categoryId);
       qs.set("limit", String(PAGE_SIZE));
@@ -46,12 +51,13 @@ export function useTransactions(filters: TransactionFilters) {
   });
 }
 
-/** Últimos lançamentos de todo o histórico (mais novos primeiro). */
-export function useRecentTransactions(limit = 5) {
+/** Últimos lançamentos do mês (mais novos primeiro). */
+export function useRecentTransactions(month: string, limit: number) {
   const { api } = useSession();
   return useQuery({
-    queryKey: ["transactions", "recent", limit],
-    queryFn: () => api.request<TransactionPage>(`/transactions?limit=${limit}`),
+    queryKey: ["transactions", "recent", month, limit],
+    queryFn: () => api.request<TransactionPage>(`/transactions?month=${month}&limit=${limit}`),
+    placeholderData: keepPreviousData,
   });
 }
 

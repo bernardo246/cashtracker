@@ -42,21 +42,23 @@ const ReviewItem = memo(function ReviewItem({
   const [, month, day] = row.occurredOn.split("-");
   const missing = categories !== undefined && !categories.some((c) => c.id === row.categoryId);
   return (
-    <li className={cn("flex gap-3 px-4 py-3", row.origin === "pdf-ai" && "bg-warning/5", !row.included && "opacity-60")}>
-      <input
-        type="checkbox"
-        checked={row.included}
-        onChange={(e) => onChange(row.key, { included: e.target.checked })}
-        aria-label={`Importar ${row.description}`}
-        className="mt-1 size-5 shrink-0 accent-primary"
-      />
+    <li className={cn("flex gap-1 py-3", row.origin === "pdf-ai" && "-mx-3 rounded-lg bg-warning/5 px-3", !row.included && "opacity-60")}>
+      <label className="-mt-2.5 -ml-3 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center self-start">
+        <input
+          type="checkbox"
+          checked={row.included}
+          onChange={(e) => onChange(row.key, { included: e.target.checked })}
+          aria-label={`Importar ${row.description}`}
+          className="size-5 accent-primary"
+        />
+      </label>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-sm break-words">
-            <span className="num mr-2 text-text-secondary">{`${day}/${month}`}</span>
+          <p className="min-w-0 font-medium break-words">
+            <span className="num mr-2 text-sm font-normal text-text-secondary">{`${day}/${month}`}</span>
             <span>{row.description}</span>
           </p>
-          <span className={cn("num shrink-0 text-sm", row.type === "income" ? "text-success" : "text-danger")}>
+          <span className={cn("num shrink-0 whitespace-nowrap", row.type === "income" ? "text-success" : "text-text-primary")}>
             {signed(row.type === "income" ? row.amountCents : -row.amountCents)}
           </span>
         </div>
@@ -65,7 +67,7 @@ const ReviewItem = memo(function ReviewItem({
             aria-label={`Categoria de ${row.description}`}
             value={row.categoryId}
             onChange={(e) => onChange(row.key, { categoryId: e.target.value })}
-            className="h-11 max-w-full rounded-md border border-border bg-surface-elevated px-3 text-sm"
+            className="h-11 max-w-full rounded-md border border-border bg-surface px-3 text-base outline-none md:text-sm focus-visible:ring-2 focus-visible:ring-primary"
           >
             {missing ? <option value={row.categoryId}>Categoria indisponível</option> : null}
             {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -124,7 +126,7 @@ export function ReviewStep({ result, onReset }: { result: ProcessedImport; onRes
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex animate-in flex-col gap-5 duration-(--motion-slow) fade-in-0 slide-in-from-bottom-2">
       <section aria-label="Resumo" className="flex flex-col gap-1 text-sm">
         <p className="font-medium">
           {`${plural(s.total, "linha", "linhas")} · ${plural(s.duplicates, "possível duplicado", "possíveis duplicados")} · ${signed(-s.expenseCents)} / ${signed(s.incomeCents)}`}
@@ -136,7 +138,7 @@ export function ReviewStep({ result, onReset }: { result: ProcessedImport; onRes
       </section>
 
       {s.transfers > 0 ? (
-        <div role="note" className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+        <div role="note" className="flex gap-2.5 rounded-lg bg-warning/10 p-4 text-sm">
           <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
             <strong>{plural(s.transfers, "linha veio desmarcada", "linhas vieram desmarcadas")}</strong>
@@ -145,14 +147,14 @@ export function ReviewStep({ result, onReset }: { result: ProcessedImport; onRes
         </div>
       ) : null}
 
-      <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+      <ul className="divide-y divide-border border-y border-border">
         {rows.map((r) => (
           <ReviewItem key={r.key} row={r} categories={r.type === "expense" ? expense.data : income.data} onChange={onChange} />
         ))}
       </ul>
 
       {error ? <FormAlert>{error}</FormAlert> : null}
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end md:gap-3">
         <Button variant="ghost" onClick={onReset} disabled={commit.isPending}>Escolher outro arquivo</Button>
         <Button size="pill" onClick={() => void save()} disabled={s.selected === 0 || commit.isPending}>
           {commit.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}

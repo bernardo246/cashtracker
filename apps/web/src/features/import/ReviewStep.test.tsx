@@ -58,7 +58,7 @@ const text = () => document.body.textContent.replace(/\u00A0/g, " ");
 describe("ReviewStep", () => {
   it("resumo soma tudo e mostra as linhas ignoradas", async () => {
     await show(result([row("A"), row("B", { type: "income", amountCents: 5000 })], [sug(0, { duplicate: true }), sug(1, { categoryId: ID(3) })], { skipped: 2 }));
-    expect(text()).toContain("2 linhas · 1 possível duplicado · − R$ 10,00 / + R$ 50,00");
+    expect(text()).toContain("2 linhas · 1 possível duplicado · −R$ 10,00 / +R$ 50,00");
     expect(text()).toContain("2 linhas ignoradas");
   });
 
@@ -69,6 +69,12 @@ describe("ReviewStep", () => {
     );
     expect(within(item("A")).getByText("transferência/fatura")).toBeInTheDocument();
     expect(within(item("A")).getByRole("checkbox")).not.toBeChecked();
+  });
+
+  it("o checkbox tem área de toque de 44px e continua com o nome da linha", async () => {
+    await show(result([row("A")], [sug(0)]));
+    const box = screen.getByRole("checkbox", { name: "Importar A" });
+    expect(box.closest("label")).toHaveClass("min-h-11", "min-w-11");
   });
 
   it("sem transferências não há banner", async () => {

@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { transactionTypeSchema } from "./categories.js";
-import { monthSchema } from "./transactions.js";
+import { monthSchema, yearSchema } from "./transactions.js";
 
 export const byCategoryQuery = z
   .strictObject({
     type: transactionTypeSchema,
     month: monthSchema.optional(),
-    year: z.coerce.number().int().min(2000).max(2100).optional(),
+    year: yearSchema.optional(),
   })
   .refine((v) => (v.month === undefined) !== (v.year === undefined), {
     message: "Informe month ou year (apenas um)",
@@ -14,6 +14,8 @@ export const byCategoryQuery = z
 
 export const monthlyQuery = z.strictObject({
   months: z.coerce.number().int().min(1).max(24).default(12),
+  /** Último mês da janela (padrão: mês atual). */
+  until: monthSchema.refine((m) => m >= "2000-01", { message: "Mês inválido (a partir de 2000-01)" }).optional(),
 });
 
 export type ByCategoryQuery = z.infer<typeof byCategoryQuery>;
@@ -30,6 +32,8 @@ export interface ByCategoryReport {
     archived: boolean;
     totalCents: number;
     share: number;
+    /** Lançamentos no período. Opcional: durante o deploy, a web pode falar com uma API que ainda não envia. */
+    count?: number;
   }[];
 }
 export interface MonthlyReport {

@@ -15,7 +15,7 @@ export function reportRoutes(app: FastifyInstance, { env, reports }: Deps, done:
   );
 
   app.get("/reports/monthly", opts, async (req) =>
-    reports.monthly(req.userId, monthlyQuery.parse(req.query).months),
+    reports.monthly(req.userId, monthlyQuery.parse(req.query)),
   );
 
   done();

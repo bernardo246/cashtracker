@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { useSession } from "@/lib/session";
 import { Field, FormAlert } from "./Field";
 import { GoogleButton } from "./GoogleButton";
+import { OrDivider } from "./OrDivider";
 import { PasswordField } from "./PasswordField";
 import { SubmitButton } from "./SubmitButton";
 import { useAuthForm } from "./useAuthForm";
@@ -25,9 +26,9 @@ export function RegisterForm() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3.5 lg:gap-4.5">
       {error ? <FormAlert>{error}</FormAlert> : null}
-      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-5">
+      <form method="post" onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-3.5 lg:gap-4.5">
         <Field name="name" label="Nome" autoComplete="name" error={fields.name} />
         <Field name="email" label="E-mail" type="email" autoComplete="email" inputMode="email" error={fields.email} />
         <PasswordField
@@ -39,11 +40,11 @@ export function RegisterForm() {
         />
         <SubmitButton pending={pending} label="Criar conta" pendingLabel="Criando…" />
       </form>
-      <p className="text-center text-sm text-text-muted">ou</p>
+      <OrDivider />
       <GoogleButton />
       <p className="text-center text-sm text-text-secondary">
         Já tem conta?{" "}
-        <Link href="/login" className="py-2 font-medium text-primary hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center rounded-md font-medium text-primary outline-none hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary">
           Entrar
         </Link>
       </p>

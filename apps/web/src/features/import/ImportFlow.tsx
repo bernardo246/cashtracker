@@ -106,8 +106,8 @@ export function ImportFlow() {
   const isPdf = file?.name.toLowerCase().endsWith(".pdf") ?? false;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+    <div className="flex flex-col gap-10">
+      <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <label htmlFor={inputId} className="text-sm font-medium">Arquivo do extrato</label>
           <input
@@ -116,11 +116,11 @@ export function ImportFlow() {
             disabled={busy}
             accept=".ofx,.csv,.txt,.pdf"
             onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
-            className="text-sm file:mr-3 file:h-11 file:rounded-md file:border file:border-border file:bg-surface-elevated file:px-4 file:text-text-primary"
+            className="w-full min-w-0 cursor-pointer rounded-lg border border-dashed border-border p-3 text-sm text-text-secondary outline-none transition-colors duration-(--motion-normal) file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-surface-elevated file:px-4.5 file:font-semibold file:text-text-primary hover:border-text-muted focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
           />
           {file ? (
             <p className="flex items-center gap-2 text-sm text-text-secondary">
-              <span>{file.name}</span>
+              <span className="min-w-0 truncate">{file.name}</span>
               {isPdf ? <span className="rounded-sm bg-warning/20 px-1.5 py-0.5 text-xs text-warning">beta</span> : null}
             </p>
           ) : (
@@ -130,16 +130,16 @@ export function ImportFlow() {
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">O que importar</legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid auto-cols-fr grid-flow-col rounded-lg bg-surface p-1 md:w-fit">
             {FILTERS.map((f) => (
               <label
                 key={f.value}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm",
-                  filter === f.value ? "border-primary bg-primary/10" : "border-border",
+                  "flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm leading-tight font-medium transition-colors duration-(--motion-normal) has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary md:px-4.5",
+                  filter === f.value ? "bg-surface-elevated text-text-primary" : "text-text-secondary hover:text-text-primary",
                 )}
               >
-                <input type="radio" name="type-filter" value={f.value} checked={filter === f.value} disabled={busy} onChange={() => setFilter(f.value)} />
+                <input type="radio" name="type-filter" className="sr-only" value={f.value} checked={filter === f.value} disabled={busy} onChange={() => setFilter(f.value)} />
                 {f.label}
               </label>
             ))}
@@ -164,7 +164,7 @@ export function ImportFlow() {
               error={step.incorrect ? "Senha incorreta." : undefined}
               hint="Usada só para abrir o arquivo aqui; não é guardada nem enviada."
             />
-            <Button type="submit" disabled={!password} className="self-end">Abrir PDF</Button>
+            <Button type="submit" disabled={!password} className="w-full md:w-auto md:self-start">Abrir PDF</Button>
           </form>
         ) : null}
 
@@ -178,14 +178,14 @@ export function ImportFlow() {
           >
             <Field name="statement-month" label="Mês do extrato" type="month" value={month} onChange={(e) => setMonth(e.target.value)}
               hint="Não achamos o período no PDF. Informe o mês das movimentações." />
-            <Button type="submit" disabled={!month} className="self-end">Continuar</Button>
+            <Button type="submit" disabled={!month} className="w-full md:w-auto md:self-start">Continuar</Button>
           </form>
         ) : null}
 
         {error ? <FormAlert>{error}</FormAlert> : null}
 
-        <div className="flex flex-col items-end gap-2">
-          <Button onClick={() => void run()} disabled={!file || !acknowledged || busy} size="pill">
+        <div className="flex flex-col gap-2 md:items-start">
+          <Button onClick={() => void run()} disabled={!file || !acknowledged || busy} size="pill" className="w-full md:w-auto md:min-w-48">
             {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
             Processar
           </Button>

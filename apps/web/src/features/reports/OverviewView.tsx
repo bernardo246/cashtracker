@@ -1,55 +1,48 @@
 "use client";
 
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { LoadError, RowsSkeleton } from "@/components/list-states";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MonthStrip } from "@/features/period/MonthStrip";
+import { navHref, periodName, type Period } from "@/features/period/period";
+import { usePeriod } from "@/features/period/use-period";
 import { useRecentTransactions } from "@/features/transactions/queries";
-import { TransactionRow } from "@/features/transactions/TransactionRow";
+import { signed, TransactionRow } from "@/features/transactions/TransactionRow";
 import { useTransactionSheet } from "@/features/transactions/TransactionSheetProvider";
-import { MonthlyChart } from "./MonthlyChart";
+import { cn } from "@/lib/utils";
+import type { MonthlyItem } from "./monthly-data";
+import { FlowTotals, PeriodHeader } from "./PeriodHeader";
 import { useMonthlyReport } from "./queries";
-import { SummaryCards } from "./SummaryCards";
+import { SectionHeader } from "./SectionHeader";
+import { TopCategories } from "./TopCategories";
 
-function RecentTransactions() {
+const RECENT = "Últimos lançamentos";
+
+function flowNote(m: MonthlyItem): string {
+  if (m.incomeCents === 0) return "Nada entrou neste mês.";
+  const per100 = Math.round((m.expenseCents / m.incomeCents) * 100);
+  return `De cada R$ 100 que entraram, R$ ${per100.toLocaleString("pt-BR")} saíram.`;
+}
+
+function RecentTransactions({ period, periodText, href }: { period: Period; periodText: string; href: string }) {
   const sheet = useTransactionSheet();
-  const q = useRecentTransactions(5);
-  const items = q.data?.items ?? [];
-
+  const q = useRecentTransactions(period.month, 6);
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Últimos lançamentos</h2>
-        {items.length > 0 && (
-          <Link
-            href="/lancamentos"
-            className="inline-flex min-h-11 items-center text-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            Ver todos
-          </Link>
-        )}
-      </div>
+    <section aria-busy={q.isPlaceholderData} className="flex min-w-0 flex-col gap-4">
+      <SectionHeader title={RECENT} href={href} link="Ver todos" />
       {q.isPending ? (
-        <div role="status" aria-label="Carregando lançamentos" className="flex flex-col gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
-        </div>
+        <RowsSkeleton label="Carregando lançamentos" />
       ) : q.isError ? (
-        <div role="alert" className="flex flex-col items-start gap-3 py-4">
-          <p className="text-text-secondary">Não foi possível carregar os lançamentos.</p>
-          <Button variant="secondary" onClick={() => void q.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
-      ) : items.length === 0 ? (
+        <LoadError message="Não foi possível carregar os lançamentos." onRetry={() => void q.refetch()} />
+      ) : q.data.items.length === 0 ? (
         <div className="flex flex-col items-start gap-4 py-4">
-          <p className="text-text-secondary">Nenhum lançamento ainda.</p>
+          <p className="text-text-secondary">Nenhum lançamento em {periodText}.</p>
           <Button onClick={() => sheet.open()}>Registrar lançamento</Button>
         </div>
       ) : (
-        <ul aria-label="Últimos lançamentos" className="divide-y divide-border rounded-lg border border-border bg-surface">
-          {items.map((t) => (
-            <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} />
+        <ul aria-label={RECENT} className={cn("flex flex-col transition-opacity duration-(--motion-normal)", q.isPlaceholderData && "opacity-50")}>
+          {q.data.items.map((t) => (
+            <TransactionRow key={t.id} transaction={t} onSelect={sheet.open} detail="date" />
           ))}
         </ul>
       )}
@@ -58,30 +51,29 @@ function RecentTransactions() {
 }
 
 export function OverviewView() {
-  const q = useMonthlyReport(12);
-  const current = q.data?.items.at(-1);
+  const params = useSearchParams();
+  const { period, current, window: strip, setPeriod } = usePeriod();
+  const q = useMonthlyReport(strip.until, current);
+  const month = q.data?.items.find((i) => i.month === period.month);
+  const periodText = periodName(period, current);
+  const balance = month?.balanceCents ?? 0;
 
   return (
-    <div className="flex flex-col gap-8">
-      {q.isPending ? (
-        <div role="status" aria-label="Carregando visão geral" className="flex flex-col gap-3">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-60 w-full" />
-        </div>
-      ) : q.isError || !current ? (
-        <div role="alert" className="flex flex-col items-start gap-3 py-8">
-          <p className="text-text-secondary">Não foi possível carregar a visão geral.</p>
-          <Button variant="secondary" onClick={() => void q.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
-      ) : (
-        <>
-          <SummaryCards month={current} />
-          <MonthlyChart items={q.data.items} />
-        </>
-      )}
-      <RecentTransactions />
+    <div className="flex flex-col gap-6 lg:gap-8">
+      <PeriodHeader
+        title={`Saldo de ${periodText}`}
+        amount={month ? signed(balance) : "—"}
+        tone={balance > 0 ? "income" : balance < 0 ? "expense" : "neutral"}
+        note={month && flowNote(month)}
+        aside={<FlowTotals incomeCents={month?.incomeCents} expenseCents={month?.expenseCents} />}
+        testId="balance"
+      />
+      <MonthStrip window={strip} period={period} items={q.data?.items} show="both" size="tall" onSelect={setPeriod} />
+      {q.isError ? <LoadError message="Não foi possível carregar os totais." onRetry={() => void q.refetch()} /> : null}
+      <div className="grid animate-in gap-8 duration-(--motion-slow) fade-in-0 slide-in-from-bottom-2 lg:grid-cols-2 lg:gap-16">
+        <TopCategories period={period} periodText={periodText} href={navHref("/gastos", params)} />
+        <RecentTransactions period={period} periodText={periodText} href={navHref("/lancamentos", params)} />
+      </div>
     </div>
   );
 }

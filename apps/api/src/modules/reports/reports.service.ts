@@ -1,9 +1,10 @@
-import type { ByCategoryQuery, ByCategoryReport, MonthlyReport } from "@cash/shared";
+import type { ByCategoryQuery, ByCategoryReport, MonthlyQuery, MonthlyReport } from "@cash/shared";
 import { currentMonthSaoPaulo } from "@cash/shared";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type postgres from "postgres";
 import type { Db } from "../../db/client.js";
 import { categories, transactions } from "../../db/schema.js";
+import { badRequest } from "../../http/errors.js";
 
 /** [início, fim) como datas ISO, para o mês (YYYY-MM) ou o ano inteiro. */
 function periodRange(q: ByCategoryQuery): { from: string; to: string } {
@@ -28,6 +29,7 @@ export function createReportService(db: Db, sqlClient: postgres.Sql, now: () => 
           color: categories.color,
           archivedAt: categories.archivedAt,
           total,
+          count: sql<string>`count(*)`,
         })
         .from(transactions)
         .innerJoin(categories, eq(categories.id, transactions.categoryId))
@@ -54,17 +56,20 @@ export function createReportService(db: Db, sqlClient: postgres.Sql, now: () => 
           archived: r.archivedAt !== null,
           totalCents: totals[i]!,
           share: Math.round((totals[i]! / periodTotal) * 10000) / 10000,
+          count: Number(r.count),
         }));
       return periodTotal > 0 ? { period, totalCents: periodTotal, items } : { period, totalCents: 0, items: [] };
     },
 
-    async monthly(userId: string, months: number): Promise<MonthlyReport> {
+    async monthly(userId: string, { months, until }: MonthlyQuery): Promise<MonthlyReport> {
       const current = currentMonthSaoPaulo(now());
+      const last = until ?? current;
+      if (last > current) throw badRequest("VALIDATION_ERROR", "Dados inválidos.", { until: "Mês no futuro" });
       // parâmetros tipados explicitamente: o postgres.js não infere tipos para `$1 || '-01'`
       const rows = await sqlClient<MonthlyRow[]>`
         WITH months AS (
           SELECT to_char(m, 'YYYY-MM') AS month, m::date AS start, (m + interval '1 month')::date AS end
-          FROM generate_series((${current}::text || '-01')::date - make_interval(months => ${months}::int - 1), (${current}::text || '-01')::date, interval '1 month') AS m
+          FROM generate_series((${last}::text || '-01')::date - make_interval(months => ${months}::int - 1), (${last}::text || '-01')::date, interval '1 month') AS m
         )
         SELECT months.month,
                COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'income'), 0)::bigint  AS income_cents,
