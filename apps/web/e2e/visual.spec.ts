@@ -55,10 +55,10 @@ for (const { name, ...viewport } of SIZES) {
   test(`capturas das telas: ${name}`, async ({ page, browser }, info) => {
     test.skip(!process.env.VISUAL || info.project.name !== "Desktop Chrome", "defina VISUAL=1 para gerar as capturas");
     test.setTimeout(90_000);
-    const shot = async (p: Page, file: string) => {
+    const shot = async (p: Page, file: string, fullPage = false) => {
       await p.waitForLoadState("networkidle");
       await p.waitForTimeout(450); // fim das transições (300 ms)
-      await p.screenshot({ path: `test-results/visual/${file}-${name}.png` });
+      await p.screenshot({ path: `test-results/visual/${file}-${name}.png`, fullPage });
     };
 
     await page.setViewportSize(viewport);
@@ -74,7 +74,9 @@ for (const { name, ...viewport } of SIZES) {
         const row = page.getByRole("main").getByRole("button", { name: /Mercado/ });
         if (await row.count()) await row.first().click();
       }
+      if (route === "ajustes") await page.getByRole("button", { name: "Lazer" }).click();
       await shot(page, route);
+      if (route === "ajustes") await shot(page, "ajustes-inteiro", true);
     }
 
     await page.getByRole("button", { name: "Novo lançamento" }).click();

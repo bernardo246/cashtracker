@@ -88,8 +88,8 @@ describe("InstallAppButton", () => {
   it("no iOS mostra as instruções", () => {
     setup({ ua: IPHONE_UA });
     render(<InstallAppButton />);
-    expect(screen.getByText(/Toque em Compartilhar e depois em/)).toHaveTextContent(
-      "Toque em Compartilhar e depois em 'Adicionar à Tela de Início'",
+    expect(screen.getByText(/toque em Compartilhar e depois em/)).toHaveTextContent(
+      "Para instalar o app, toque em Compartilhar e depois em 'Adicionar à Tela de Início'",
     );
   });
 });

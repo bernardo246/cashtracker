@@ -1,32 +1,23 @@
-import type { ReactNode } from "react";
 import { ImportHistory } from "@/features/import/ImportHistory";
 import { CategoryManager } from "@/features/settings/CategoryManager";
-import { InstallAppButton } from "@/features/settings/InstallAppButton";
 import { ProfileForm } from "@/features/settings/ProfileForm";
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 export default function Page() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Ajustes</h1>
-      <Section title="Perfil">
+    <div className="flex flex-col gap-6 lg:gap-8">
+      <h1 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] lg:text-4xl">Ajustes</h1>
+      <div className="grid animate-in gap-10 duration-(--motion-slow) fade-in-0 slide-in-from-bottom-2 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] xl:gap-18">
         <ProfileForm />
-      </Section>
-      <Section title="Categorias">
-        <CategoryManager />
-      </Section>
-      <Section title="Importações">
-        <ImportHistory />
-      </Section>
-      <InstallAppButton />
+        <div className="flex min-w-0 flex-col gap-10">
+          <CategoryManager />
+          <section aria-labelledby="imports-title" className="flex min-w-0 flex-col gap-2">
+            <h2 id="imports-title" className="text-lg font-semibold tracking-[-0.01em]">
+              Importações
+            </h2>
+            <ImportHistory />
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
