@@ -21,7 +21,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
   const active = options.findIndex((o) => o.value === value);
   const item = (on: boolean) =>
     cn(
-      "relative inline-flex min-h-9 items-center justify-center rounded-md px-4.5 text-sm font-medium whitespace-nowrap outline-none transition-colors duration-(--motion-normal) focus-visible:ring-2 focus-visible:ring-primary",
+      "relative inline-flex min-h-11 items-center justify-center rounded-md px-4.5 text-sm font-medium whitespace-nowrap outline-none transition-colors duration-(--motion-normal) focus-visible:ring-2 focus-visible:ring-primary",
       on ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
     );
   return (

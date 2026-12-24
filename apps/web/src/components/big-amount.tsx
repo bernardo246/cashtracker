@@ -22,7 +22,7 @@ export function BigAmount({ text, tone = "neutral", "data-testid": testId }: Big
           "num leading-[1.1] font-medium tracking-[-0.055em] whitespace-nowrap [word-spacing:-0.22em]",
           tone === "income" ? "text-success" : tone === "expense" ? "text-danger" : "text-text-primary",
         )}
-        style={{ fontSize: "var(--big-max)" }}
+        style={{ fontSize: bigFontSize(text) }}
       >
         {text}
       </p>

@@ -81,4 +81,12 @@ test("de 360 a 1440px: valores de 1 bilhão e nomes longos cabem, e tudo dá par
     }
   }
   await guest.context().close();
+
+  // O verificador precisa enxergar os defeitos: aqui eles são provocados. Se isto falhar, os testes acima não valem.
+  await open(page, "/gastos");
+  await expect(page.getByTestId("total")).toContainText("1.000.000.000,00");
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.addStyleTag({ content: '[data-testid="total"] { font-size: 42px !important } main button { min-height: 30px !important; height: 30px !important }' });
+  expect((await problems(page)).join()).toContain("1.000.000.000,00");
+  expect((await smallTargets(page)).length).toBeGreaterThan(0);
 });
