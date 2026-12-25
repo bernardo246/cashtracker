@@ -16,6 +16,12 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().positive().default(4000),
     APP_URL: z.url(),
+    // endereços extras aceitos no login em desenvolvimento (celular na rede local), separados por vírgula
+    DEV_ALLOWED_ORIGINS: z
+      .string()
+      .default("")
+      .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean))
+      .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin))),
     DATABASE_URL: z.string().min(1),
     JWT_PRIVATE_KEY: z
       .string()
@@ -55,6 +61,9 @@ const schema = z
   .superRefine((env, ctx) => {
     if (env.AI_DEBUG_LOG_PAYLOAD && env.NODE_ENV === "production") {
       ctx.addIssue({ code: "custom", path: ["AI_DEBUG_LOG_PAYLOAD"], message: "AI_DEBUG_LOG_PAYLOAD só fora de produção" });
+    }
+    if (env.DEV_ALLOWED_ORIGINS.length > 0 && env.NODE_ENV === "production") {
+      ctx.addIssue({ code: "custom", path: ["DEV_ALLOWED_ORIGINS"], message: "DEV_ALLOWED_ORIGINS só fora de produção" });
     }
     if (env.EMAIL_PROVIDER === "memory" && env.NODE_ENV !== "test") {
       ctx.addIssue({ code: "custom", path: ["EMAIL_PROVIDER"], message: "memory só com NODE_ENV=test" });

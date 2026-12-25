@@ -123,6 +123,7 @@ pnpm dev                                  # web em :3000 e API em :4000
 
 - Em `apps/api/.env`, `DATABASE_URL=postgres://cash:cash@localhost:5432/cash` para o `pnpm dev`. `host.docker.internal` só vale se você rodar o container da API localmente.
 - Com `EMAIL_PROVIDER=console` os e-mails são impressos no terminal da API.
+- **Abrir no celular pela rede local** (`http://<IP do computador>:3000`): ponha o IP em `allowedDevOrigins` (`apps/web/next.config.ts`) e `DEV_ALLOWED_ORIGINS=http://<IP>:3000` em `apps/api/.env`, e reinicie o `pnpm dev`. Entre com e-mail e senha: o Google não aceita login por IP.
 - Login com Google local: veja [`docs/setup-google-oauth.md`](docs/setup-google-oauth.md) (redirect `http://localhost:3000/api/auth/google/callback`).
 
 | Comando | O que faz |
