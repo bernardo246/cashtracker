@@ -5,6 +5,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import type { MonthlyItem } from "@/features/reports/monthly-data";
 import { cn } from "@/lib/utils";
+import { useChartStyle, type ChartStyle } from "./chart-style";
+import { ChartAxis, ChartGrid, ChartLegend, ChartTooltip, ColumnBars, DifferenceLine } from "./ColumnChart";
+import { columnGeometry } from "./column-geometry";
 import { isInPeriod, shortMonth, type Period, type StripWindow } from "./period";
 import { stripGeometry, type StripShow } from "./strip-geometry";
 
@@ -18,13 +21,19 @@ export interface MonthStripProps {
   onSelect: (p: Period) => void;
 }
 
-const EMPTY = { incomeCents: 0, expenseCents: 0 };
+const EMPTY = { incomeCents: 0, expenseCents: 0, balanceCents: 0 };
 
-function monthDescription(month: string, item: MonthlyItem | undefined, show: StripShow): string {
+const HEIGHT: Record<MonthStripProps["size"], Record<ChartStyle, string>> = {
+  tall: { fita: "h-28 lg:h-37", linha: "h-32 lg:h-44", classico: "h-40 lg:h-50" },
+  short: { fita: "h-15 lg:h-18", linha: "h-18 lg:h-22", classico: "h-18 lg:h-22" },
+};
+
+function monthDescription(month: string, item: MonthlyItem | undefined, show: StripShow, withDifference: boolean): string {
   if (!item) return monthLabel(month);
   const parts = [
     show !== "expense" && `entrou ${formatBrl(item.incomeCents)}`,
     show !== "income" && `saiu ${formatBrl(item.expenseCents)}`,
+    withDifference && `diferença ${formatBrl(item.balanceCents)}`,
   ].filter(Boolean);
   return `${monthLabel(month)}: ${parts.join(", ")}`;
 }
@@ -33,7 +42,16 @@ function monthDescription(month: string, item: MonthlyItem | undefined, show: St
 export function MonthStrip({ window: strip, period, items, show, size, onSelect }: MonthStripProps) {
   const { months, prev, next } = strip;
   const data = months.map((m) => items?.find((i) => i.month === m));
-  const { upGrow, downGrow, bars } = stripGeometry(data.map((d) => d ?? EMPTY), show);
+  const totals = data.map((d) => d ?? EMPTY);
+
+  // Gastos e Entradas mostram um valor só, sem diferença para a linha: ficam sempre com a fita
+  const chosen = useChartStyle();
+  const chartStyle = show === "both" ? chosen : "fita";
+  const height = HEIGHT[size][chartStyle];
+  const { upGrow, downGrow, bars } = stripGeometry(totals, show);
+  const columns = chartStyle === "fita" ? null : columnGeometry(totals, chartStyle === "classico");
+  const loaded = data.every((d) => d !== undefined);
+  const detailed = chartStyle === "classico" && size === "tall"; // valores na lateral e caixa com os números
 
   const selected = months.filter((m) => isInPeriod(m, period)).length;
   const first = months.findIndex((m) => isInPeriod(m, period));
@@ -55,7 +73,7 @@ export function MonthStrip({ window: strip, period, items, show, size, onSelect 
   const arrow =
     "inline-flex size-11 shrink-0 items-center justify-center self-center rounded-full text-text-secondary outline-none transition-colors hover:bg-surface-elevated hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-30 lg:absolute lg:top-1/2 lg:-translate-y-1/2";
 
-  return (
+  const chart = (
     // as setas ficam nas pontas da área rolável no celular e na margem da página no computador
     <div
       ref={scroller}
@@ -71,12 +89,15 @@ export function MonthStrip({ window: strip, period, items, show, size, onSelect 
         <ChevronLeft className="size-5" aria-hidden="true" />
       </button>
 
+      {columns && detailed ? <ChartAxis geometry={columns} className={height} /> : null}
+
       <div role="group" aria-label="Escolher mês" className="relative grid min-w-[720px] flex-1 grid-cols-12 lg:min-w-0">
         <div
           aria-hidden="true"
           className="absolute inset-y-0 left-0 rounded-lg bg-surface-elevated transition-[transform,width] duration-(--motion-slow) ease-(--ease-editorial)"
           style={{ width: `${(selected / 12) * 100}%`, transform: `translateX(${(first / Math.max(1, selected)) * 100}%)` }}
         />
+        {columns && chartStyle !== "fita" ? <ChartGrid geometry={columns} chartStyle={chartStyle} className={height} /> : null}
         {months.map((month, i) => {
           const on = isInPeriod(month, period);
           const label = shortMonth(month);
@@ -85,23 +106,29 @@ export function MonthStrip({ window: strip, period, items, show, size, onSelect 
               key={i}
               type="button"
               aria-pressed={on}
-              aria-label={monthDescription(month, data[i], show)}
+              aria-label={monthDescription(month, data[i], show, columns !== null)}
               data-current={month === period.month ? "" : undefined}
               onClick={() => onSelect({ month })}
               className="group relative flex flex-col items-center gap-2.5 rounded-lg pt-3.5 pb-2.5 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex w-[34%] flex-col transition-opacity duration-(--motion-normal)",
-                  size === "tall" ? "h-28 lg:h-37" : "h-15 lg:h-18",
-                  on ? "opacity-100" : "opacity-40 group-hover:opacity-75",
-                )}
-              >
-                <Bar side="up" grow={upGrow} height={bars[i]!.up} />
-                <span className="h-[3px] shrink-0" />
-                <Bar side="down" grow={downGrow} height={bars[i]!.down} />
-              </span>
+              {columns && chartStyle !== "fita" ? (
+                <span aria-hidden="true" className={cn("relative w-full", height)}>
+                  <ColumnBars geometry={columns} index={i} chartStyle={chartStyle} dimmed={chartStyle === "linha" && !on} />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex w-[34%] flex-col transition-opacity duration-(--motion-normal)",
+                    height,
+                    on ? "opacity-100" : "opacity-40 group-hover:opacity-75",
+                  )}
+                >
+                  <Bar side="up" grow={upGrow} height={bars[i]!.up} />
+                  <span className="h-[3px] shrink-0" />
+                  <Bar side="down" grow={downGrow} height={bars[i]!.down} />
+                </span>
+              )}
               <span
                 className={cn(
                   "text-[13px] leading-tight transition-colors duration-(--motion-normal)",
@@ -110,9 +137,13 @@ export function MonthStrip({ window: strip, period, items, show, size, onSelect 
               >
                 {showYear && month.endsWith("-01") ? `${label} ${month.slice(2, 4)}` : label}
               </span>
+              {detailed && data[i] ? <ChartTooltip item={data[i]} side={i < 7 ? "right" : "left"} /> : null}
             </button>
           );
         })}
+        {columns && chartStyle !== "fita" && loaded ? (
+          <DifferenceLine geometry={columns} selected={months.indexOf(period.month)} chartStyle={chartStyle} className={height} />
+        ) : null}
       </div>
 
       <button
@@ -125,6 +156,15 @@ export function MonthStrip({ window: strip, period, items, show, size, onSelect 
         <ChevronRight className="size-5" aria-hidden="true" />
       </button>
     </div>
+  );
+
+  return columns ? (
+    <div className="flex flex-col gap-2">
+      {chart}
+      <ChartLegend />
+    </div>
+  ) : (
+    chart
   );
 }
 

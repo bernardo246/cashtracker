@@ -1,7 +1,7 @@
 # Estilo dos gráficos — Design
 
 - **Data:** 2026-12-25
-- **Status:** aprovado em 2026-12-25 (prévia clicável na conversa)
+- **Status:** implementado em 2026-12-25; falta o PR
 - **Branch:** `estilo-graficos`, a partir da `main` (`79c96ce`)
 
 ## O que é
@@ -18,7 +18,7 @@ Uma seção **Estilo dos gráficos** em Ajustes, para escolher como o gráfico d
 - **Onde muda:** Visão geral e Lançamentos. Gastos e Entradas mostram um só dos valores, sem diferença para a linha, e continuam com a Fita.
 - **Nos três:** tocar no mês escolhe o período, e as setas voltam 12 meses.
 - **Diferença** = entradas − saídas. Negativa, a linha passa abaixo do zero.
-- **Clássico no celular e em Lançamentos:** sem os valores na lateral e sem a caixa, como era no celular.
+- **Clássico no celular, no tablet e em Lançamentos:** sem os valores na lateral, porque o gráfico rola ou é baixo. A caixa aparece só na Visão geral, com mouse ou teclado.
 - "Ver como tabela" não volta.
 - Sem biblioteca nova: o desenho é em HTML e SVG.
 

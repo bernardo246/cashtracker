@@ -19,6 +19,15 @@ const problems = (page: Page) =>
         out.push(`valor cortado: ${el.textContent}`);
       if (el instanceof HTMLInputElement && el.scrollWidth > el.clientWidth + 1) out.push(`campo de valor cortado: ${el.value}`);
     }
+    // valores na lateral do gráfico: inteiros, à direita da barra de navegação e sem invadir as barras
+    const axis = document.querySelector<HTMLElement>("[data-testid=chart-axis]");
+    if (axis && axis.offsetWidth > 0) {
+      const box = axis.getBoundingClientRect();
+      for (const label of axis.querySelectorAll("span")) {
+        const r = label.getBoundingClientRect();
+        if (r.left < box.left - 0.5 || r.right > box.right) out.push(`valor da lateral não cabe: ${label.textContent}`);
+      }
+    }
     return out;
   });
 
@@ -81,6 +90,21 @@ test("de 360 a 1440px: valores de 1 bilhão e nomes longos cabem, e tudo dá par
     }
   }
   await guest.context().close();
+
+  // os outros estilos do gráfico, com os mesmos valores extremos
+  for (const style of ["linha", "classico"]) {
+    await page.evaluate((s) => localStorage.setItem("cash-tracker:estilo-dos-graficos", s), style);
+    for (const route of ["/visao-geral", "/lancamentos", "/ajustes"]) {
+      await open(page, route);
+      await page.waitForLoadState("networkidle");
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(50);
+        expect(await problems(page), `${style} em ${route}, ${width}px`).toEqual([]);
+        expect(await smallTargets(page), `${style} em ${route}, ${width}px`).toEqual([]);
+      }
+    }
+  }
 
   // O verificador precisa enxergar os defeitos: aqui eles são provocados. Se isto falhar, os testes acima não valem.
   await open(page, "/gastos");

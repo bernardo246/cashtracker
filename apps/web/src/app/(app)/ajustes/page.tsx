@@ -1,5 +1,6 @@
 import { ImportHistory } from "@/features/import/ImportHistory";
 import { CategoryManager } from "@/features/settings/CategoryManager";
+import { ChartStylePicker } from "@/features/settings/ChartStylePicker";
 import { ProfileForm } from "@/features/settings/ProfileForm";
 
 export default function Page() {
@@ -10,6 +11,7 @@ export default function Page() {
         <ProfileForm />
         <div className="flex min-w-0 flex-col gap-10">
           <CategoryManager />
+          <ChartStylePicker />
           <section aria-labelledby="imports-title" className="flex min-w-0 flex-col gap-2">
             <h2 id="imports-title" className="text-lg font-semibold tracking-[-0.01em]">
               Importações
