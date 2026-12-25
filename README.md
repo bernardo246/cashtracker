@@ -37,7 +37,7 @@ Aplicação web (PWA, mobile-first) para registrar **entradas e saídas de dinhe
 - **Categorias**: cada usuário começa com um conjunto padrão e pode criar, editar, arquivar e excluir as suas. Categorias são separadas por tipo (entrada/saída).
 - **Importação de extrato** (OFX, CSV/TXT e PDF em beta): o arquivo é lido no navegador, cada linha chega com uma categoria sugerida (histórico → regras → IA opcional → "Outros"), passa por **revisão obrigatória** com aviso de duplicados e transferências, e a importação inteira pode ser **desfeita** em Ajustes.
 - **Dashboards**
-  - **Fita dos meses**: os últimos 12 meses em barras, que também escolhem o período da tela. As setas ‹ › voltam 12 meses, e o mês escolhido acompanha a navegação (`?mes=`).
+  - **Fita dos meses**: os últimos 12 meses em barras, que também escolhem o período da tela. As setas ‹ › voltam 12 meses, e o mês escolhido acompanha a navegação (`?mes=`). Em Ajustes dá para trocar o estilo (Fita, Barras e linha ou Clássico); a escolha fica no aparelho.
   - **Visão geral**: saldo do mês, quanto entrou e saiu, as maiores categorias e os últimos lançamentos.
   - **Gastos** e **Entradas**: total do mês, comparação com o mês anterior, participação de cada categoria (tocar abre os lançamentos dela) e atalho "Ano todo".
 - **PWA instalável** no celular e no computador, sem loja de apps:
@@ -123,6 +123,7 @@ pnpm dev                                  # web em :3000 e API em :4000
 
 - Em `apps/api/.env`, `DATABASE_URL=postgres://cash:cash@localhost:5432/cash` para o `pnpm dev`. `host.docker.internal` só vale se você rodar o container da API localmente.
 - Com `EMAIL_PROVIDER=console` os e-mails são impressos no terminal da API.
+- **Abrir no celular pela rede local** (`http://<IP do computador>:3000`): ponha o IP em `allowedDevOrigins` (`apps/web/next.config.ts`) e `DEV_ALLOWED_ORIGINS=http://<IP>:3000` em `apps/api/.env`, e reinicie o `pnpm dev`. Entre com e-mail e senha: o Google não aceita login por IP.
 - Login com Google local: veja [`docs/setup-google-oauth.md`](docs/setup-google-oauth.md) (redirect `http://localhost:3000/api/auth/google/callback`).
 
 | Comando | O que faz |

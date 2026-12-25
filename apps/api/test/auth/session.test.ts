@@ -151,6 +151,16 @@ describe("auth: sessão", () => {
     expect(res.json<Body>().error).toMatchObject({ code: "FORBIDDEN_ORIGIN", message: "Origem não permitida" });
   });
 
+  it("DEV_ALLOWED_ORIGINS libera só o endereço listado (celular na rede local)", async () => {
+    const phone = "http://192.168.0.18:3000";
+    const { app } = await buildTestApp({ env: testEnv({ DEV_ALLOWED_ORIGINS: phone }) });
+    const { cookie } = await registerUser(app);
+    const refresh = async (origin: string) => (await post(app, "/auth/refresh", undefined, { origin, cookie })).statusCode;
+    expect(await refresh("http://192.168.0.99:3000")).toBe(403);
+    expect(await refresh("http://192.168.0.18:4000")).toBe(403);
+    expect(await refresh(phone)).toBe(200);
+  });
+
   it("register e login também exigem Origin", async () => {
     const { app } = await buildTestApp();
     const a = await post(app, "/auth/register", { name: "A", email: "a@x.com", password: "senha-forte-123" }, {});

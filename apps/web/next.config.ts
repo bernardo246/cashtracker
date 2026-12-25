@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@cash/shared"],
   allowedDevOrigins: ['192.168.2.157','192.168.0.18'],
   agentRules: false,
+  // o botão "N" do Next (só no dev) cobria a barra inferior no celular; os erros continuam aparecendo na tela
+  devIndicators: false,
   rewrites() {
     return Promise.resolve(buildRewrites(process.env.API_URL));
   },

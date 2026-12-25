@@ -1,12 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setChartStyle } from "./chart-style";
 import { MonthStrip, type MonthStripProps } from "./MonthStrip";
 import { stripWindow, type Period } from "./period";
 
 const cur = "2027-01";
 const onSelect = vi.fn();
-beforeEach(() => onSelect.mockReset());
+beforeEach(() => {
+  onSelect.mockReset();
+  setChartStyle("fita");
+});
 
 const items = (months: string[]) =>
   months.map((month) => ({ month, incomeCents: 1000, expenseCents: 500, balanceCents: 500 }));
@@ -80,6 +84,71 @@ describe("MonthStrip", () => {
     expect(month(/^janeiro de 2027$/)).toBeInTheDocument();
     unmount();
     renderStrip(undefined, { items: items(["2025-01", "2025-02"]) });
+    expect(month(/^janeiro de 2027$/)).toBeInTheDocument();
+  });
+});
+
+describe("MonthStrip nos outros estilos", () => {
+  const line = () => document.querySelector("[data-chart-line]");
+  const legend = () => screen.queryByTestId("chart-legend");
+
+  it("a fita não tem linha, grade nem legenda", () => {
+    renderStrip();
+    expect(line()).not.toBeInTheDocument();
+    expect(legend()).not.toBeInTheDocument();
+  });
+
+  it.each(["linha", "classico"] as const)("%s: linha da diferença, legenda, e o mês continua sendo um botão", async (style) => {
+    setChartStyle(style);
+    renderStrip();
+    expect(line()).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-chart-dot]")).toHaveLength(12);
+    expect(legend()).toHaveTextContent("EntrouSaiuDiferença");
+    expect(month(/^janeiro de 2027: entrou R\$\s10,00, saiu R\$\s5,00, diferença R\$\s5,00$/)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(month(/^dezembro de 2026/));
+    expect(onSelect).toHaveBeenCalledWith({ month: "2026-12" });
+    await userEvent.click(screen.getByRole("button", { name: "12 meses anteriores" }));
+    expect(onSelect).toHaveBeenLastCalledWith({ month: "2026-01" });
+  });
+
+  it("linha reta em 'Barras e linha', curva no Clássico", () => {
+    const w = stripWindow({ month: cur }, cur);
+    const varied = w.months.map((m, i) => ({ month: m, incomeCents: 1000 + (i % 3) * 700, expenseCents: 500, balanceCents: 500 + (i % 3) * 700 }));
+    setChartStyle("linha");
+    const { unmount } = renderStrip(undefined, { items: varied });
+    expect(line()!.getAttribute("d")).toMatch(/L/);
+    expect(line()!.getAttribute("d")).not.toMatch(/C/);
+    unmount();
+    setChartStyle("classico");
+    renderStrip(undefined, { items: varied });
+    expect(line()!.getAttribute("d")).toMatch(/C/);
+  });
+
+  it("Clássico alto tem os valores na lateral e a caixa com os números; baixo, não", () => {
+    setChartStyle("classico");
+    const { unmount } = renderStrip();
+    const axis = screen.getByTestId("chart-axis");
+    expect(axis.textContent.replace(/\s/g, " ")).toBe("R$ 10,00R$ 7,50R$ 5,00R$ 2,50R$ 0,00");
+    expect(axis).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelectorAll("[data-chart-tooltip]")).toHaveLength(12);
+    unmount();
+    renderStrip(undefined, { size: "short" });
+    expect(screen.queryByTestId("chart-axis")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("[data-chart-tooltip]")).toHaveLength(0);
+  });
+
+  it("Gastos e Entradas continuam com a fita, seja qual for o estilo", () => {
+    setChartStyle("classico");
+    renderStrip(undefined, { show: "expense" });
+    expect(line()).not.toBeInTheDocument();
+    expect(month(/^janeiro de 2027: saiu R\$\s5,00$/)).toBeInTheDocument();
+  });
+
+  it("carregando: meses sem valores e nenhuma linha inventada", () => {
+    setChartStyle("linha");
+    renderStrip(undefined, { items: undefined });
+    expect(line()).not.toBeInTheDocument();
+    expect(document.querySelectorAll("[data-chart-dot]")).toHaveLength(0);
     expect(month(/^janeiro de 2027$/)).toBeInTheDocument();
   });
 });

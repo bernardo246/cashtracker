@@ -37,6 +37,17 @@ describe("loadEnv", () => {
     expect(loadEnv(validEnvSource()).AI_DEBUG_LOG_PAYLOAD).toBe(false);
   });
 
+  it("DEV_ALLOWED_ORIGINS: lista de endereços extras, só fora de produção", () => {
+    expect(loadEnv(validEnvSource()).DEV_ALLOWED_ORIGINS).toEqual([]);
+    expect(loadEnv(validEnvSource({ DEV_ALLOWED_ORIGINS: "" })).DEV_ALLOWED_ORIGINS).toEqual([]);
+    expect(loadEnv(validEnvSource({ DEV_ALLOWED_ORIGINS: "http://192.168.0.18:3000/, http://10.0.0.5:3000" })).DEV_ALLOWED_ORIGINS).toEqual([
+      "http://192.168.0.18:3000", "http://10.0.0.5:3000",
+    ]);
+    expect(() => loadEnv(validEnvSource({ DEV_ALLOWED_ORIGINS: "192.168.0.18" }))).toThrow(/DEV_ALLOWED_ORIGINS/);
+    expect(() => loadEnv(validEnvSource({ DEV_ALLOWED_ORIGINS: "*" }))).toThrow(/DEV_ALLOWED_ORIGINS/);
+    expect(() => loadEnv(validEnvSource({ DEV_ALLOWED_ORIGINS: "http://192.168.0.18:3000", NODE_ENV: "production" }))).toThrow(/DEV_ALLOWED_ORIGINS/);
+  });
+
   it("OPENROUTER_ALLOW_DATA_COLLECTION: padrão false; true libera", () => {
     expect(loadEnv(validEnvSource()).OPENROUTER_ALLOW_DATA_COLLECTION).toBe(false);
     expect(loadEnv(validEnvSource({ OPENROUTER_ALLOW_DATA_COLLECTION: "true" })).OPENROUTER_ALLOW_DATA_COLLECTION).toBe(true);

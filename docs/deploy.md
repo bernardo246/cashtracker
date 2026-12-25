@@ -183,7 +183,7 @@ Sem estas variáveis a importação funciona igual, só que sem IA: as linhas qu
    | `OPENROUTER_FALLBACK_MODEL` | opcional; padrão `nvidia/nemotron-3.5-lightning:free`; `none` desliga |
    | `OPENROUTER_ALLOW_DATA_COLLECTION` | opcional; padrão `false`. `true` aceita provedores que podem guardar/usar o texto (vários modelos `:free` só funcionam assim) |
 
-   **Não** defina `AI_DEBUG_LOG_PAYLOAD` em produção (a API recusa iniciar).
+   **Não** defina `AI_DEBUG_LOG_PAYLOAD` nem `DEV_ALLOWED_ORIGINS` em produção (a API recusa iniciar).
 
 **Como a API usa a IA:**
 - **O que é enviado:** só a descrição de cada linha, sem CPF, CNPJ, cartão, conta, e-mail, telefone nem saldo, e o tipo (saída/entrada). Nunca valores, datas ou dados da conta. Linhas de PDF não reconhecidas vão inteiras, já sem esses dados.

@@ -53,3 +53,24 @@ test("valor tipo maquininha e outra data, digitando de verdade", async ({ page }
   await open(page, `/lancamentos?mes=${date.slice(0, 7)}`);
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Mercado" })).toContainText("45,90");
 });
+
+test("estilo dos gráficos: escolhido em Ajustes, vale na Visão geral e continua depois de recarregar", async ({ page }) => {
+  await signUp(page, uniqueEmail("estilo"));
+  await addExpense(page, "45,90", "Delivery");
+  await open(page, "/ajustes");
+  await page.getByRole("button", { name: "Clássico" }).click();
+  await expect(page.getByRole("button", { name: "Clássico" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Visão geral" }).click();
+  await expect(page.locator("[data-chart-line]")).toBeAttached();
+  await page.reload();
+  await expect(page.locator("[data-chart-line]")).toBeAttached();
+
+  const previous = shiftMonth(currentMonthSaoPaulo(), -1);
+  await page.getByRole("button", { name: new RegExp(`^${monthLabel(previous)}`) }).click();
+  await expect(page).toHaveURL(new RegExp(`mes=${previous}`));
+
+  await open(page, "/gastos");
+  await expect(page.getByRole("group", { name: "Escolher mês" })).toBeVisible();
+  await expect(page.locator("[data-chart-line]")).toHaveCount(0);
+});

@@ -44,6 +44,7 @@ async function seed(page: Page, email: string) {
     add("income", "Salário", "Salário", on(5), 320000);
     add("income", "Freelance", "Site de cliente", on(18), FREELANCE[m]!);
     add("income", "Investimentos", "Rendimento", on(1), 4200 + m * 137);
+    if (m === 8) add("expense", "Lazer", "Viagem", on(7), 260000); // um mês no vermelho: a linha da diferença passa abaixo do zero
     EXPENSES.forEach(([cat, desc, day, cents], i) => add("expense", cat, desc, on(day), cents * (0.85 + ((m * 7 + i * 13) % 10) / 33)));
   }
   const res = await page.request.post("/api/imports", { headers: auth, data: { fileName: "exemplo.csv", format: "csv", typeFilter: "all", rows } });
@@ -83,6 +84,22 @@ for (const { name, ...viewport } of SIZES) {
     await shot(page, "gastos-ano");
     await open(page, `/visao-geral?mes=${shiftMonth(currentMonthSaoPaulo(), -13)}`); // bloco antigo, sem lançamentos
     await shot(page, "visao-geral-antiga");
+
+    for (const style of ["linha", "classico"]) {
+      await page.evaluate((s) => localStorage.setItem("cash-tracker:estilo-dos-graficos", s), style);
+      await open(page, "/visao-geral");
+      await shot(page, `visao-geral-${style}`);
+      if (style === "classico" && viewport.width >= 1024) {
+        await page.getByRole("group", { name: "Escolher mês" }).getByRole("button").nth(4).hover();
+        await shot(page, "visao-geral-classico-caixa");
+        await page.mouse.move(0, 0);
+      }
+      await open(page, "/lancamentos");
+      await shot(page, `lancamentos-${style}`);
+    }
+    await open(page, "/ajustes");
+    await page.getByRole("region", { name: "Estilo dos gráficos" }).scrollIntoViewIfNeeded();
+    await shot(page, "ajustes-estilo");
 
     await page.getByRole("button", { name: "Novo lançamento" }).click();
     await page.getByLabel("Valor").fill("42,90");
